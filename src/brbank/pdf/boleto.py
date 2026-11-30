@@ -8,7 +8,7 @@ beneficiario. Nada e calculado por banco: o codigo de barras e o do banco, confe
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -70,6 +70,12 @@ class BoletoPdf:
     # Sem ele, vale o `titulo.beneficiario`.
     beneficiario: Pessoa | None = None
     instrucoes: tuple[str, ...] = field(default_factory=tuple)
+    # Rebate and discount granted on the title (e.g. a rebate accepted by the bank
+    # after registration). When set, the bill shows `titulo.valor` as the document
+    # value, these deductions and the net amount charged. The barcode is the bank's
+    # and may carry either the document value or the net amount.
+    abatimento: Decimal | None = None
+    desconto: Decimal | None = None
 
 
 # --- formatacao ----------------------------------------------------------------
@@ -112,7 +118,56 @@ def linha_formatada(linha: str) -> str:
     )
 
 
+def _nosso_numero_bradesco(nosso_numero: str, carteira: str) -> str | None:
+    """CC/NNNNNNNNNNN-D: modulo 11, weights 2..7 from the right over CC + N."""
+    if len(carteira) > 2 or len(nosso_numero) > 11:
+        return None
+    base = carteira.zfill(2) + nosso_numero.zfill(11)
+    soma = sum(int(c) * (2 + i % 6) for i, c in enumerate(reversed(base)))
+    resto = soma % 11
+    # The published rule says "P" for remainder 1, but the bank's own system
+    # prints "0" there (and for remainder 0); the bill follows the bank.
+    digito = "0" if resto in (0, 1) else str(11 - resto)
+    return f"{base[:2]}/{base[2:]}-{digito}"
+
+
+# Bank code -> formatter(nosso_numero, carteira), both digits only. A formatter
+# returns None when the input does not fit its rule.
+_FORMATADORES_NOSSO_NUMERO: dict[str, Callable[[str, str], str | None]] = {
+    "237": _nosso_numero_bradesco,
+}
+
+
+def formatar_nosso_numero(banco: str, nosso_numero: str, carteira: str = "") -> str:
+    """Nosso numero as the bank prints it on the bill.
+
+    Banks without a rule, a missing carteira, or values that are not digits only
+    (e.g. already formatted) come back unchanged.
+    """
+    formatar = _FORMATADORES_NOSSO_NUMERO.get(banco)
+    nosso, cart = (nosso_numero or "").strip(), (carteira or "").strip()
+    if formatar is None or not (nosso.isdigit() and cart.isdigit()):
+        return nosso_numero
+    return formatar(nosso, cart) or nosso_numero
+
+
 # --- conferencia ---------------------------------------------------------------
+
+
+def _deducoes(boleto: BoletoPdf) -> Decimal | None:
+    """Rebate plus discount, or None when neither is set (bill unchanged)."""
+    informadas = [
+        Decimal(v) for v in (boleto.abatimento, boleto.desconto) if v is not None
+    ]
+    if not informadas:
+        return None
+    total = sum(informadas, Decimal(0))
+    if any(v < 0 for v in informadas) or total >= Decimal(boleto.titulo.valor):
+        raise Validacao(
+            f"titulo {boleto.registrado.id_banco}: rebate and discount must be "
+            f"non-negative and below the document value ({boleto.titulo.valor})"
+        )
+    return total
 
 
 def codigos(boleto: BoletoPdf) -> tuple[str, str]:
@@ -137,7 +192,10 @@ def codigos(boleto: BoletoPdf) -> tuple[str, str]:
     if codigo[0] == "8" or len(linha) != 47:
         raise Validacao(f"titulo {reg.id_banco}: codigo de guia, nao de boleto")
     valor_codigo = Decimal(codigo[9:19]) / 100
-    if valor_codigo and valor_codigo != Decimal(boleto.titulo.valor):
+    valor = Decimal(boleto.titulo.valor)
+    deducoes = _deducoes(boleto)
+    aceitos = {valor} if deducoes is None else {valor, valor - deducoes}
+    if valor_codigo and valor_codigo not in aceitos:
         raise Validacao(
             f"titulo {reg.id_banco}: valor do codigo de barras ({valor_codigo}) "
             f"difere do titulo ({boleto.titulo.valor})"
@@ -237,7 +295,14 @@ def _recibo(pdf, cfg, b, benef, nosso, linha, x, y, w):
             "use o Pix copia e cola abaixo.",
             7.5,
         )
-        pdf.paragrafo(x, y + 11, w - 34, pix, 7)
+        # One line, so that copying it does not bring a line break along: beside the
+        # QR Code when it fits, otherwise across the whole width below it. Wrapping is
+        # the last resort, for a code too long even for that.
+        if not (
+            pdf.linha_unica(x, y + 11, w - 34, 3, pix, 7, 5.5)
+            or pdf.linha_unica(x, y + 31.5, w, 3, pix, 6, 4)
+        ):
+            pdf.paragrafo(x, y + 11, w - 34, pix, 7)
 
 
 def _ficha(pdf, cfg, b, benef, nosso, codigo, linha, x, y, w):
@@ -317,8 +382,12 @@ def _ficha(pdf, cfg, b, benef, nosso, codigo, linha, x, y, w):
         "(+) Outros acréscimos",
         "(=) Valor cobrado",
     )
+    deducoes = _deducoes(b)
+    valores = {}
+    if deducoes is not None:
+        valores = {0: _dinheiro(deducoes), 4: _dinheiro(Decimal(t.valor) - deducoes)}
     for i, rotulo in enumerate(rotulos):
-        pdf.campo(x + d, y + i * 8, r, 8, rotulo, "", "R", borda="LRB")
+        pdf.campo(x + d, y + i * 8, r, 8, rotulo, valores.get(i, ""), "R", borda="LRB")
     y += altura
     pdf.line(x, y, x, y + 16)
     pdf.line(x + w, y, x + w, y + 16)
@@ -368,7 +437,11 @@ def gerar_boleto_pdf(
         benef = b.beneficiario or b.titulo.beneficiario
         if benef is None:
             raise Validacao(f"titulo {b.registrado.id_banco}: sem beneficiario")
-        nosso = b.registrado.nosso_numero or b.registrado.id_banco
+        nosso = formatar_nosso_numero(
+            b.carteira.banco,
+            b.registrado.nosso_numero or b.registrado.id_banco,
+            b.carteira.carteira,
+        )
         pdf.add_page()
         x, w = cfg.margem, 210 - 2 * cfg.margem
         _recibo(pdf, cfg, b, benef, nosso, linha, x, cfg.margem, w)
