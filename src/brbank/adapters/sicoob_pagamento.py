@@ -230,6 +230,7 @@ class SicoobPagamentoAdapter(AdapterPagamento):
             auth = _TokenFixo(config.token_sandbox)
         else:
             auth = _ClientCredentialsSemSegredo(
+                dormir=dormir,
                 conta=config.conta,
                 url_token=URL_TOKEN,
                 client_id=config.client_id,

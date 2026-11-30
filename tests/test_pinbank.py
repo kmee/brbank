@@ -9,6 +9,7 @@ import pytest
 
 from brbank import (
     Capacidade,
+    CredenciaisRecusadas,
     Encargos,
     Indisponivel,
     NaoSuportado,
@@ -379,10 +380,24 @@ async def test_token_password_com_cache_e_invalidacao(falso):
     assert falso.tokens_emitidos == 2
 
 
-async def test_token_recusado_e_validacao(dormir):
+async def test_token_refusal_without_oauth_error_is_indisponivel(dormir, dormidas):
     cliente = httpx.AsyncClient(
         transport=httpx.MockTransport(lambda r: httpx.Response(400, json={}))
     )
     adapter = PinbankAdapter(config(), client=cliente, dormir=dormir)
-    with pytest.raises(Validacao, match="credenciais"):
+    with pytest.raises(Indisponivel, match="HTTP 400") as erro:
+        await adapter.consultar_titulo("1")
+    assert erro.value.retryable
+    # The adapter hands its injected sleep to the token flow.
+    assert dormidas == [0.5, 1.0]
+
+
+async def test_token_invalid_grant_raises_credenciais_recusadas(dormir):
+    cliente = httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(400, json={"error": "invalid_grant"})
+        )
+    )
+    adapter = PinbankAdapter(config(), client=cliente, dormir=dormir)
+    with pytest.raises(CredenciaisRecusadas, match="invalid_grant"):
         await adapter.consultar_titulo("1")

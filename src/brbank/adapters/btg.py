@@ -412,6 +412,7 @@ class BtgAdapter(BankAdapter, AdapterDda):
     ) -> None:
         self._config = config
         auth = _RefreshTokenBasic(
+            dormir=dormir,
             conta=config.conta,
             url_token=config.url_token,
             client_id=config.client_id,

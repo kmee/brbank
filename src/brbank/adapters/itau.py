@@ -341,6 +341,7 @@ class ItauAdapter(BankAdapter):
                 client=client,
                 ssl_context=ssl_context,
                 autenticador=OAuth2ClientCredentials(
+                    dormir=dormir,
                     conta=conta,
                     url_token=config.endereco_token,
                     client_id=client_id,

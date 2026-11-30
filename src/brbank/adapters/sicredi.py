@@ -286,6 +286,7 @@ class SicrediAdapter(BankAdapter):
     ) -> None:
         self._config = config
         auth = OAuth2Password(
+            dormir=dormir,
             conta=config.conta,
             url_token=f"{config.url_base}{CAMINHO_TOKEN}",
             usuario=config.usuario,

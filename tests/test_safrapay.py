@@ -5,6 +5,7 @@ import pytest
 
 from brbank import (
     Capacidade,
+    CredenciaisRecusadas,
     Duplicado,
     Encargos,
     Indisponivel,
@@ -91,8 +92,11 @@ async def test_token_trocado_uma_vez_e_renovado_apos_401(dormir):
 async def test_chave_recusada_vira_validacao(dormir):
     falso = SafrapayFalso(chave="mk_outra")
     adapter, _ = _adapter(dormir, falso)
-    with pytest.raises(Validacao, match="credenciais"):
+    with pytest.raises(Validacao, match="refused the credentials") as erro:
         await adapter.consultar_titulo(_ID_QUALQUER)
+    # The key exchange is not OAuth2: a 401 means the key itself was refused.
+    assert isinstance(erro.value, CredenciaisRecusadas)
+    assert erro.value.status_http == 401
 
 
 # --- boleto -------------------------------------------------------------------

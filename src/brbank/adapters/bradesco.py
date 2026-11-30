@@ -487,6 +487,7 @@ class BradescoAdapter(BankAdapter):
         if client is None and config.certificado_pem:
             ssl_context = contexto_tls(config.certificado_pem, config.chave_pem)
         auth = _AuthBradesco(
+            dormir=dormir,
             sem_bearer=config.token_sem_bearer,
             conta=config.conta,
             url_token=config.url_token,

@@ -28,9 +28,18 @@ _MAX_MOTIVOS = 4
 _MAX_MOTIVO = 400
 # Um banco que ecoa a requisicao no erro nao pode levar segredo para a tela.
 _PAR_SECRETO = re.compile(
-    r"(?i)\b(client_secret|client_id|access_token|refresh_token|token|password|senha)"
+    r"(?i)\b(client_secret|client_id|access_token|refresh_token|id_token"
+    r"|client_assertion|assertion|token|password|senha)"
     r"(\s*[=:]\s*)[^&\s\"',;]+"
 )
+# Credentials echoed in an Authorization-like value ("Basic xyz", "Bearer xyz").
+_HTTP_CREDENTIAL = re.compile(r"(?i)\b(basic|bearer)(\s+)[A-Za-z0-9._~+/=-]+")
+
+
+def without_secrets(text: str) -> str:
+    """Text with ``key=value`` secrets and ``Basic``/``Bearer`` credentials masked."""
+    text = _PAR_SECRETO.sub(r"\1\2***", text)
+    return _HTTP_CREDENTIAL.sub(r"\1\2***", text)
 
 
 def motivo_do_banco(corpo: Any) -> str:
@@ -99,6 +108,44 @@ class Duplicado(ErroBrbank):
 
 class Validacao(ErroBrbank):
     """Dado recusado (por nos ou pelo banco): repetir igual falha igual."""
+
+
+class CredenciaisRecusadas(Validacao):
+    """The token endpoint refused the credentials for good.
+
+    Raised only when the bank answers the token request with an RFC 6749
+    section 5.2 error that does not go away by asking again: ``invalid_client``,
+    ``unauthorized_client``, ``invalid_grant``, ``invalid_scope`` or
+    ``unsupported_grant_type``. Someone has to fix the credentials (client id,
+    secret, refresh token, certificate, scope enabled in the bank portal) before
+    the call can work, so ``retryable`` stays ``False``.
+
+    A token refusal without such an error (no body, unknown error,
+    ``invalid_request``, 403, 404...) is treated as possibly transient and ends
+    as :class:`Indisponivel` instead.
+
+    Subclass of :class:`Validacao`, so ``except Validacao`` still catches it.
+    Callers that queue work (e.g. the Odoo module) can catch it first to keep
+    the job queued and warn a person instead of rejecting it.
+
+    Attributes: ``status_http`` (the HTTP status of the token response),
+    ``resposta_bruta`` (the response body, masked, with tokens and secrets
+    removed), ``oauth_error`` and ``oauth_error_description`` (the OAuth2
+    ``error`` and ``error_description`` fields, the latter sanitized; ``None``
+    when absent).
+    """
+
+    def __init__(
+        self,
+        mensagem: str,
+        *,
+        oauth_error: str | None = None,
+        oauth_error_description: str | None = None,
+        **kw: Any,
+    ) -> None:
+        super().__init__(mensagem, **kw)
+        self.oauth_error = oauth_error
+        self.oauth_error_description = oauth_error_description
 
 
 class NaoSuportado(Validacao):

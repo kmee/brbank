@@ -73,6 +73,8 @@ _CHAVES_SENSIVEIS = frozenset(
         "pixkey",
         "refreshtoken",
         "accesstoken",
+        "idtoken",
+        "clientassertion",
         "token",
         "clientsecret",
         "authorization",
