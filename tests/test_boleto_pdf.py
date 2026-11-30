@@ -2,6 +2,7 @@ import contextlib
 import re
 import zlib
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
@@ -131,3 +132,53 @@ def test_sem_beneficiario_e_recusado():
 def test_lista_vazia_e_recusada():
     with pytest.raises(Validacao):
         gerar_boleto_pdf([])
+
+
+def caixas_de_valor(texto: str) -> list[str]:
+    """Amounts drawn in the PDF, in drawing order."""
+    return re.findall(r"\((\d{1,3}(?:\.\d{3})*,\d{2})\) Tj", texto)
+
+
+def com_deducoes(b: BoletoPdf, **deducoes) -> BoletoPdf:
+    return BoletoPdf(b.titulo, b.registrado, b.carteira, **deducoes)
+
+
+def test_without_deductions_the_boxes_stay_empty():
+    texto = texto_do_pdf(gerar_boleto_pdf([boleto()], ConfigBoleto(comprimir=False)))
+    # Receipt and slip document value only: no rebate and no amount charged.
+    assert caixas_de_valor(texto) == ["15,00", "15,00"]
+
+
+def test_rebate_shows_document_value_rebate_and_net_amount():
+    b = com_deducoes(boleto(), abatimento=Decimal("5.00"))
+    texto = texto_do_pdf(gerar_boleto_pdf([b], ConfigBoleto(comprimir=False)))
+    assert caixas_de_valor(texto) == ["15,00", "15,00", "5,00", "10,00"]
+
+
+def test_rebate_and_discount_are_summed_in_the_same_box():
+    b = com_deducoes(boleto(), abatimento=Decimal("5.00"), desconto=Decimal("1.50"))
+    texto = texto_do_pdf(gerar_boleto_pdf([b], ConfigBoleto(comprimir=False)))
+    assert caixas_de_valor(texto) == ["15,00", "15,00", "6,50", "8,50"]
+
+
+def test_barcode_may_carry_the_net_amount():
+    # The bank's barcode is for R$ 15,00: R$ 20,00 less a R$ 5,00 rebate.
+    b = com_deducoes(boleto(valor="20.00"), abatimento=Decimal("5.00"))
+    assert codigos(b)[0] == CODIGO_BB
+    texto = texto_do_pdf(gerar_boleto_pdf([b], ConfigBoleto(comprimir=False)))
+    assert caixas_de_valor(texto) == ["20,00", "20,00", "5,00", "15,00"]
+
+
+def test_barcode_matching_neither_value_is_rejected():
+    b = com_deducoes(boleto(valor="20.00"), abatimento=Decimal("4.00"))
+    with pytest.raises(Validacao, match="valor"):
+        codigos(b)
+
+
+@pytest.mark.parametrize(
+    "deducoes",
+    [{"abatimento": Decimal("15.00")}, {"desconto": Decimal("-1.00")}],
+)
+def test_invalid_deductions_are_rejected(deducoes):
+    with pytest.raises(Validacao, match="rebate"):
+        gerar_boleto_pdf([com_deducoes(boleto(), **deducoes)])

@@ -70,6 +70,12 @@ class BoletoPdf:
     # Sem ele, vale o `titulo.beneficiario`.
     beneficiario: Pessoa | None = None
     instrucoes: tuple[str, ...] = field(default_factory=tuple)
+    # Rebate and discount granted on the title (e.g. a rebate accepted by the bank
+    # after registration). When set, the bill shows `titulo.valor` as the document
+    # value, these deductions and the net amount charged. The barcode is the bank's
+    # and may carry either the document value or the net amount.
+    abatimento: Decimal | None = None
+    desconto: Decimal | None = None
 
 
 # --- formatacao ----------------------------------------------------------------
@@ -115,6 +121,22 @@ def linha_formatada(linha: str) -> str:
 # --- conferencia ---------------------------------------------------------------
 
 
+def _deducoes(boleto: BoletoPdf) -> Decimal | None:
+    """Rebate plus discount, or None when neither is set (bill unchanged)."""
+    informadas = [
+        Decimal(v) for v in (boleto.abatimento, boleto.desconto) if v is not None
+    ]
+    if not informadas:
+        return None
+    total = sum(informadas, Decimal(0))
+    if any(v < 0 for v in informadas) or total >= Decimal(boleto.titulo.valor):
+        raise Validacao(
+            f"titulo {boleto.registrado.id_banco}: rebate and discount must be "
+            f"non-negative and below the document value ({boleto.titulo.valor})"
+        )
+    return total
+
+
 def codigos(boleto: BoletoPdf) -> tuple[str, str]:
     """(codigo de barras, linha digitavel) conferidos entre si e com o valor.
 
@@ -137,7 +159,10 @@ def codigos(boleto: BoletoPdf) -> tuple[str, str]:
     if codigo[0] == "8" or len(linha) != 47:
         raise Validacao(f"titulo {reg.id_banco}: codigo de guia, nao de boleto")
     valor_codigo = Decimal(codigo[9:19]) / 100
-    if valor_codigo and valor_codigo != Decimal(boleto.titulo.valor):
+    valor = Decimal(boleto.titulo.valor)
+    deducoes = _deducoes(boleto)
+    aceitos = {valor} if deducoes is None else {valor, valor - deducoes}
+    if valor_codigo and valor_codigo not in aceitos:
         raise Validacao(
             f"titulo {reg.id_banco}: valor do codigo de barras ({valor_codigo}) "
             f"difere do titulo ({boleto.titulo.valor})"
@@ -317,8 +342,12 @@ def _ficha(pdf, cfg, b, benef, nosso, codigo, linha, x, y, w):
         "(+) Outros acréscimos",
         "(=) Valor cobrado",
     )
+    deducoes = _deducoes(b)
+    valores = {}
+    if deducoes is not None:
+        valores = {0: _dinheiro(deducoes), 4: _dinheiro(Decimal(t.valor) - deducoes)}
     for i, rotulo in enumerate(rotulos):
-        pdf.campo(x + d, y + i * 8, r, 8, rotulo, "", "R", borda="LRB")
+        pdf.campo(x + d, y + i * 8, r, 8, rotulo, valores.get(i, ""), "R", borda="LRB")
     y += altura
     pdf.line(x, y, x, y + 16)
     pdf.line(x + w, y, x + w, y + 16)
