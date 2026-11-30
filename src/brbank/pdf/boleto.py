@@ -8,7 +8,7 @@ beneficiario. Nada e calculado por banco: o codigo de barras e o do banco, confe
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -116,6 +116,39 @@ def linha_formatada(linha: str) -> str:
         f"{linha[0:5]}.{linha[5:10]} {linha[10:15]}.{linha[15:21]} "
         f"{linha[21:26]}.{linha[26:32]} {linha[32]} {linha[33:47]}"
     )
+
+
+def _nosso_numero_bradesco(nosso_numero: str, carteira: str) -> str | None:
+    """CC/NNNNNNNNNNN-D: modulo 11, weights 2..7 from the right over CC + N."""
+    if len(carteira) > 2 or len(nosso_numero) > 11:
+        return None
+    base = carteira.zfill(2) + nosso_numero.zfill(11)
+    soma = sum(int(c) * (2 + i % 6) for i, c in enumerate(reversed(base)))
+    resto = soma % 11
+    # The published rule says "P" for remainder 1, but the bank's own system
+    # prints "0" there (and for remainder 0); the bill follows the bank.
+    digito = "0" if resto in (0, 1) else str(11 - resto)
+    return f"{base[:2]}/{base[2:]}-{digito}"
+
+
+# Bank code -> formatter(nosso_numero, carteira), both digits only. A formatter
+# returns None when the input does not fit its rule.
+_FORMATADORES_NOSSO_NUMERO: dict[str, Callable[[str, str], str | None]] = {
+    "237": _nosso_numero_bradesco,
+}
+
+
+def formatar_nosso_numero(banco: str, nosso_numero: str, carteira: str = "") -> str:
+    """Nosso numero as the bank prints it on the bill.
+
+    Banks without a rule, a missing carteira, or values that are not digits only
+    (e.g. already formatted) come back unchanged.
+    """
+    formatar = _FORMATADORES_NOSSO_NUMERO.get(banco)
+    nosso, cart = (nosso_numero or "").strip(), (carteira or "").strip()
+    if formatar is None or not (nosso.isdigit() and cart.isdigit()):
+        return nosso_numero
+    return formatar(nosso, cart) or nosso_numero
 
 
 # --- conferencia ---------------------------------------------------------------
@@ -397,7 +430,11 @@ def gerar_boleto_pdf(
         benef = b.beneficiario or b.titulo.beneficiario
         if benef is None:
             raise Validacao(f"titulo {b.registrado.id_banco}: sem beneficiario")
-        nosso = b.registrado.nosso_numero or b.registrado.id_banco
+        nosso = formatar_nosso_numero(
+            b.carteira.banco,
+            b.registrado.nosso_numero or b.registrado.id_banco,
+            b.carteira.carteira,
+        )
         pdf.add_page()
         x, w = cfg.margem, 210 - 2 * cfg.margem
         _recibo(pdf, cfg, b, benef, nosso, linha, x, cfg.margem, w)

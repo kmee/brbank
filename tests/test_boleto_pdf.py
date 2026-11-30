@@ -9,7 +9,14 @@ import pytest
 from brbank import StatusCanonico, Validacao
 from brbank.instrumento import linha_digitavel_do_codigo
 from brbank.modelos import Endereco, Pessoa, Titulo, TituloRegistrado
-from brbank.pdf import BoletoPdf, Carteira, ConfigBoleto, codigos, gerar_boleto_pdf
+from brbank.pdf import (
+    BoletoPdf,
+    Carteira,
+    ConfigBoleto,
+    codigos,
+    formatar_nosso_numero,
+    gerar_boleto_pdf,
+)
 from tests.conftest import CPF_VALIDO
 
 # Boleto da massa de homologacao do BB: R$ 15,00.
@@ -182,3 +189,39 @@ def test_barcode_matching_neither_value_is_rejected():
 def test_invalid_deductions_are_rejected(deducoes):
     with pytest.raises(Validacao, match="rebate"):
         gerar_boleto_pdf([com_deducoes(boleto(), **deducoes)])
+
+
+@pytest.mark.parametrize(
+    ("carteira", "nosso_numero", "impresso"),
+    [
+        ("09", "1", "09/00000000001-1"),
+        ("09", "00000000002", "09/00000000002-0"),  # remainder 1 prints "0"
+        ("09", "00000000008", "09/00000000008-9"),
+        ("9", "00000000001", "09/00000000001-1"),
+    ],
+)
+def test_bradesco_nosso_numero_as_the_bank_prints_it(carteira, nosso_numero, impresso):
+    assert formatar_nosso_numero("237", nosso_numero, carteira) == impresso
+
+
+@pytest.mark.parametrize(
+    ("banco", "nosso_numero", "carteira"),
+    [
+        ("001", "00031285570000000001", "17"),  # bank without a rule
+        ("237", "1", ""),  # no carteira
+        ("237", "09/00000000001-1", "09"),  # already formatted
+        ("237", "123456789012", "09"),  # longer than 11 digits
+    ],
+)
+def test_nosso_numero_falls_back_to_the_raw_value(banco, nosso_numero, carteira):
+    assert formatar_nosso_numero(banco, nosso_numero, carteira) == nosso_numero
+
+
+def test_bradesco_pdf_prints_the_formatted_nosso_numero():
+    b = boleto()
+    registrado = b.registrado.model_copy(update={"nosso_numero": "1", "id_banco": "1"})
+    bradesco = BoletoPdf(
+        b.titulo, registrado, Carteira(banco="237", agencia_codigo="1", carteira="09")
+    )
+    texto = texto_do_pdf(gerar_boleto_pdf([bradesco], ConfigBoleto(comprimir=False)))
+    assert texto.count("(09/00000000001-1) Tj") == 2  # receipt and slip

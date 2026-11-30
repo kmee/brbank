@@ -6,6 +6,7 @@ from brbank.pdf.boleto import (
     Carteira,
     ConfigBoleto,
     codigos,
+    formatar_nosso_numero,
     gerar_boleto_pdf,
     linha_formatada,
 )
@@ -16,6 +17,7 @@ __all__ = [
     "Carteira",
     "ConfigBoleto",
     "codigos",
+    "formatar_nosso_numero",
     "gerar_boleto_pdf",
     "linha_formatada",
 ]
