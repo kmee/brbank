@@ -295,7 +295,14 @@ def _recibo(pdf, cfg, b, benef, nosso, linha, x, y, w):
             "use o Pix copia e cola abaixo.",
             7.5,
         )
-        pdf.paragrafo(x, y + 11, w - 34, pix, 7)
+        # One line, so that copying it does not bring a line break along: beside the
+        # QR Code when it fits, otherwise across the whole width below it. Wrapping is
+        # the last resort, for a code too long even for that.
+        if not (
+            pdf.linha_unica(x, y + 11, w - 34, 3, pix, 7, 5.5)
+            or pdf.linha_unica(x, y + 31.5, w, 3, pix, 6, 4)
+        ):
+            pdf.paragrafo(x, y + 11, w - 34, pix, 7)
 
 
 def _ficha(pdf, cfg, b, benef, nosso, codigo, linha, x, y, w):

@@ -50,6 +50,24 @@ class Desenho(FPDF):
         self.set_xy(x, y)
         self.multi_cell(w, entrelinha, latin1(texto), wrapmode="CHAR")
 
+    def linha_unica(self, x, y, w, h, texto, tamanho_max=7.0, tamanho_min=4.0):
+        """Draw `texto` on a single line, shrinking the font until it fits `w`.
+
+        A code meant to be copied (the Pix copia e cola) must not wrap: PDF readers
+        copy the line break too, and the bank rejects the code. Returns False, drawing
+        nothing, when it does not fit even at `tamanho_min`.
+        """
+        texto = latin1(texto)
+        tamanho = tamanho_max
+        while tamanho >= tamanho_min:
+            self.set_font(self.fonte, "", tamanho)
+            if self.get_string_width(texto) <= w:
+                self.set_xy(x, y)
+                self.cell(w, h, texto)
+                return True
+            tamanho = round(tamanho - 0.25, 2)
+        return False
+
     def linhas(self, x, y, w, linhas, tamanho=7.5, entrelinha=3.4):
         self.set_font(self.fonte, "", tamanho)
         for i, linha in enumerate(linhas):

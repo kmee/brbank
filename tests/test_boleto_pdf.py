@@ -225,3 +225,27 @@ def test_bradesco_pdf_prints_the_formatted_nosso_numero():
     )
     texto = texto_do_pdf(gerar_boleto_pdf([bradesco], ConfigBoleto(comprimir=False)))
     assert texto.count("(09/00000000001-1) Tj") == 2  # receipt and slip
+
+
+# Bradesco-like dynamic Pix (cobv), 183 characters: too long to fit beside the QR.
+PIX_LONGO = (
+    "00020101021226910014BR.GOV.BCB.PIX2569qrpix.bradesco.com.br/qr/v2/cobv/"
+    "00000000-0000-4000-8000-0000000000005204000053039865404"
+    "15.005802BR5913EMPRESA TESTE6009SAO PAULO62070503***6304ABCD"
+)
+
+
+@pytest.mark.parametrize("pix", [PIX, PIX_LONGO])
+def test_pix_copia_e_cola_is_drawn_on_a_single_line(pix):
+    pdf = gerar_boleto_pdf([boleto(pix_copia_cola=pix)], ConfigBoleto(comprimir=False))
+    texto = texto_do_pdf(pdf)
+    # The whole code in one text operator: copying it brings no line break.
+    assert f"({pix}) Tj" in texto
+
+
+def test_pix_too_long_for_one_line_still_wraps():
+    pix = PIX_LONGO + "X" * 200
+    pdf = gerar_boleto_pdf([boleto(pix_copia_cola=pix)], ConfigBoleto(comprimir=False))
+    texto = texto_do_pdf(pdf)
+    assert f"({pix}) Tj" not in texto
+    assert "qrpix.bradesco.com.br" in texto
