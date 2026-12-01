@@ -25,5 +25,9 @@ uv run ruff check .              # lint
 - Dinheiro sempre `Decimal`. Nunca logar nem guardar PII/segredo em claro: usar `mascarar`.
 - CNPJ alfanumerico: A-Z sem letras vedadas, DV por ASCII-48.
 - Adapter portado de modulo Odoo: citar a origem no docstring e listar divergencias.
+- Idioma: codigo, nomes (inclusive privados e de teste), comentarios, docstrings e mensagens em
+  portugues sem acento. Excecoes so o que ja e API publica (`BankAdapter`, `parse_webhook`,
+  `aclose`) e os termos de protocolo (campos OAuth2, nomes da API do banco). Nome publico ja
+  publicado no PyPI nao muda sem apelido e aviso de depreciacao.
 - Texto sem travessao nem caractere tipografico (so teclado QWERTY). Commits:
   `[ADD]`/`[FIX]` em portugues, sem Co-Authored-By, trailer `Assisted-by: Claude`.
