@@ -426,14 +426,16 @@ class PixBacenAdapter(BankAdapter):
             base_url=perfil.url_base(config.ambiente),
             client=client,
             ssl_context=ssl_context,
-            autenticador=self._autenticador(),
+            autenticador=self._autenticador(dormir),
             limitador=LimitadorTaxa(config.requisicoes_por_segundo, dormir=dormir),
             retry=retry,
             dormir=dormir,
             http2=not perfil.http1,
         )
 
-    def _autenticador(self) -> Autenticador:
+    def _autenticador(
+        self, dormir: Callable[[float], Awaitable[Any]] = asyncio.sleep
+    ) -> Autenticador:
         cfg, perfil = self._config, self.perfil
         modo = perfil.modo_auth(cfg.ambiente)
         if modo not in AUTENTICACOES:
@@ -447,6 +449,7 @@ class PixBacenAdapter(BankAdapter):
         comum: dict[str, Any] = {
             "conta": cfg.conta,
             "url_token": perfil.url_token(cfg.ambiente),
+            "dormir": dormir,
             "escopos": (
                 {ESCOPO_LOGICO: " ".join(perfil.escopos)} if perfil.escopos else None
             ),

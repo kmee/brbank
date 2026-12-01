@@ -347,6 +347,7 @@ class SantanderPagamentoAdapter(AdapterPagamento):
             client=client,
             ssl_context=ssl_context,
             autenticador=OAuth2ClientCredentials(
+                dormir=dormir,
                 conta=config.conta,
                 url_token=config.url_token,
                 client_id=config.client_id,

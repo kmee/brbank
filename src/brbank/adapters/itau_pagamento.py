@@ -302,6 +302,7 @@ class ItauPagamentoAdapter(AdapterPagamento):
         if client is None and ssl_context is None and not config.sandbox:
             raise Validacao("Itau exige certificado mTLS em producao")
         auth = OAuth2ClientCredentials(
+            dormir=dormir,
             conta=config.conta,
             url_token=config.endereco_token,
             client_id=config.client_id,

@@ -329,4 +329,13 @@ adapter = PixBacenAdapter(config)
   passam por `brbank.mascara.mascarar`.
 - Retry so para 429, 5xx e erro de transporte. Status desconhecido no banco
   levanta erro, nunca vira "pago".
+- Pedido de token recusado com 4xx: se o corpo traz um erro OAuth2 definitivo
+  (`invalid_client`, `unauthorized_client`, `invalid_grant`, `invalid_scope`,
+  `unsupported_grant_type`, RFC 6749 secao 5.2), levanta `CredenciaisRecusadas`
+  (subclasse de `Validacao`, sem retry: alguem precisa corrigir a credencial).
+  Qualquer outro 4xx (sem corpo, erro desconhecido, `invalid_request`, 403, 404...)
+  pode ser passageiro: o pedido e repetido ate 3 vezes (esperas de 0,5 s e 1 s, pelo
+  `dormir` do adapter) e, se continuar, vira `Indisponivel` (retryable). A mensagem
+  traz o status HTTP e o `error`/`error_description`; a resposta bruta sai sem
+  token, segredo nem credencial `Basic`/`Bearer` ecoada.
 - Webhook gera `EventoCanonico` e nao confirma nada: reconsulte antes de liquidar.

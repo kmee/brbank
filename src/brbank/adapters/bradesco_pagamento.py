@@ -424,6 +424,7 @@ class BradescoPagamentoAdapter(AdapterPagamento):
         self._api = Transporte(
             base_url=config.url_base,
             autenticador=_AuthBradesco(
+                dormir=dormir,
                 sem_bearer=config.token_sem_bearer,
                 conta=config.conta,
                 url_token=config.url_base + CAMINHO_TOKEN,
@@ -435,6 +436,7 @@ class BradescoPagamentoAdapter(AdapterPagamento):
         self._pix = Transporte(
             base_url=config.url_pix,
             autenticador=_AuthBradesco(
+                dormir=dormir,
                 sem_bearer=config.token_sem_bearer,
                 conta=config.conta,
                 url_token=config.url_pix + config.caminho_token_pix,

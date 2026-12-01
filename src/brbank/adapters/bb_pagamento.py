@@ -263,6 +263,7 @@ class BancoDoBrasilPagamentoAdapter(AdapterPagamento):
         )
         classe = OAuth2ClientCredentials if no_corpo else OAuth2ClientCredentialsBasic
         auth = classe(
+            dormir=dormir,
             conta=config.conta,
             url_token=TOKEN_PRODUCAO if producao else TOKEN_SANDBOX,
             client_id=config.client_id,

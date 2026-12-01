@@ -16,6 +16,7 @@ from brbank.dda import (
 )
 from brbank.erros import (
     AdapterNaoEncontrado,
+    CredenciaisRecusadas,
     Duplicado,
     ErroBrbank,
     Indisponivel,
@@ -112,6 +113,7 @@ __all__ = [
     "Checkout",
     "Ciclo",
     "ContaBancaria",
+    "CredenciaisRecusadas",
     "DebitoDda",
     "DestinoPix",
     "Duplicado",

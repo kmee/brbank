@@ -166,6 +166,7 @@ class InterAdapter(BankAdapter):
         if client is None and config.certificado_pem:
             ssl_context = contexto_tls(config.certificado_pem, config.chave_pem)
         auth = OAuth2ClientCredentials(
+            dormir=dormir,
             conta=config.conta,
             url_token=f"{config.url_base}/oauth/v2/token",
             client_id=config.client_id,

@@ -320,6 +320,7 @@ class BancoDoBrasilAdapter(BankAdapter):
         self._config = config
         self._hoje = hoje
         auth = _AuthBB(
+            dormir=dormir,
             no_corpo=config._credenciais_no_corpo,
             conta=config.conta,
             url_token=config.url_token,

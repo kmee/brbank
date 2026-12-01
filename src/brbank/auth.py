@@ -2,9 +2,10 @@
 
 import asyncio
 import base64
+import json
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -12,7 +13,90 @@ from typing import Any, Protocol, runtime_checkable
 
 import httpx
 
-from brbank.erros import Indisponivel, Validacao
+from brbank.erros import CredenciaisRecusadas, Indisponivel, Validacao, without_secrets
+
+# RFC 6749 section 5.2 errors that asking again cannot fix: the credentials,
+# the grant (e.g. an expired or revoked refresh token) or the scope must change.
+# `invalid_request` is left out on purpose: it means "malformed request", which
+# for a request this library builds the same way every time points to a gateway
+# or bank hiccup (some sandboxes answer it while warming up) rather than to the
+# credentials, so it is retried and ends as `Indisponivel`.
+DEFINITIVE_OAUTH_ERRORS = frozenset(
+    {
+        "invalid_client",
+        "unauthorized_client",
+        "invalid_grant",
+        "invalid_scope",
+        "unsupported_grant_type",
+    }
+)
+# Token requests refused with a possibly transient 4xx: attempts in total and
+# the first wait between them (doubles each time: 0.5 s, 1 s).
+TOKEN_ATTEMPTS = 3
+TOKEN_BACKOFF_S = 0.5
+_MAX_OAUTH_TEXT = 200
+
+
+def _scrub(value: Any) -> Any:
+    """JSON value with secrets masked inside every string (keys are masked later)."""
+    if isinstance(value, dict):
+        return {key: _scrub(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_scrub(item) for item in value]
+    if isinstance(value, str):
+        return without_secrets(value)
+    return value
+
+
+def _safe_body(resp: httpx.Response) -> Any:
+    """Token response body safe to keep in an exception.
+
+    A token endpoint may echo the request, so `key=value` secrets and
+    `Basic`/`Bearer` credentials are masked in every string; `ErroBrbank` then
+    masks sensitive keys (`access_token`, `client_secret`, `password`...) and
+    truncates long text.
+    """
+    text = resp.text
+    try:
+        body = json.loads(text)
+    except ValueError:
+        return without_secrets(text)
+    if isinstance(body, dict | list):
+        return _scrub(body)
+    return without_secrets(text)
+
+
+def _short(text: str) -> str:
+    text = without_secrets(" ".join(text.split()))
+    if len(text) > _MAX_OAUTH_TEXT:
+        text = text[: _MAX_OAUTH_TEXT - 3] + "..."
+    return text
+
+
+def _oauth_error(resp: httpx.Response) -> tuple[str | None, str | None]:
+    """OAuth2 `error` (lowercase) and `error_description` of a refusal, if any."""
+    try:
+        body = resp.json()
+    except ValueError:
+        return None, None
+    if not isinstance(body, dict):
+        return None, None
+    code = body.get("error")
+    description = body.get("error_description")
+    if not isinstance(code, str) or not code.strip():
+        code = None
+    if not isinstance(description, str) or not description.strip():
+        description = None
+    return (
+        _short(code).lower() if code else None,
+        _short(description) if description else None,
+    )
+
+
+def _oauth_detail(code: str | None, description: str | None) -> str:
+    if code is None:
+        return ""
+    return f", error={code}" + (f": {description}" if description else "")
 
 
 class Autenticador(ABC):
@@ -70,6 +154,13 @@ class _OAuth2Cacheado(Autenticador):
     Subclasses definem so o formulario do pedido (`_formulario`).
     `cabecalhos_token` vai so no pedido de token (ex.: `x-api-key` do Sicredi).
 
+    Token refusals: 429 and 5xx raise `Indisponivel` at once. A 4xx whose body
+    carries an OAuth2 error in `DEFINITIVE_OAUTH_ERRORS` raises
+    `CredenciaisRecusadas` at once. Any other 4xx (no body, unknown error,
+    `invalid_request`, 403, 404...) may be transient: the request is repeated up
+    to `token_attempts` times in total, waiting `token_backoff_s` and then
+    doubling (through `dormir`), and ends as `Indisponivel` (retryable).
+
     Com `armazem`, o token tambem vive fora do processo: a memoria vale, depois
     o armazem, e so entao um pedido novo, feito sob a trava do armazem (outro
     processo pode ter renovado enquanto esperavamos). O relogio passa a ser
@@ -86,8 +177,14 @@ class _OAuth2Cacheado(Autenticador):
         relogio: Callable[[], float] | None = None,
         cabecalhos_token: Mapping[str, str] | None = None,
         armazem: ArmazemToken | None = None,
+        dormir: Callable[[float], Awaitable[Any]] = asyncio.sleep,
+        token_attempts: int = TOKEN_ATTEMPTS,
+        token_backoff_s: float = TOKEN_BACKOFF_S,
     ) -> None:
         self.conta = conta
+        self._dormir = dormir
+        self._token_attempts = max(1, token_attempts)
+        self._token_backoff_s = token_backoff_s
         self._cabecalhos_token = dict(cabecalhos_token or {})
         self._url_token = url_token
         self._escopos = dict(escopos or {})
@@ -210,24 +307,44 @@ class _OAuth2Cacheado(Autenticador):
         dados = self._formulario()
         if escopo is not None:
             dados["scope"] = self._escopos.get(escopo, escopo)
-        try:
-            resp = await client.post(self._url_token, **self._argumentos_post(dados))
-        except httpx.TransportError as exc:
-            raise Indisponivel(
-                f"erro de transporte ao obter token: {type(exc).__name__}"
-            ) from exc
-        if resp.status_code == 429 or resp.status_code >= 500:
-            raise Indisponivel(
-                "banco indisponivel ao obter token",
-                status_http=resp.status_code,
-                resposta_bruta=resp.text,
-            )
-        if resp.status_code >= 400:
-            raise Validacao(
-                "credenciais recusadas ao obter token",
-                status_http=resp.status_code,
-                resposta_bruta=resp.text,
-            )
+        attempt = 0
+        while True:
+            try:
+                resp = await client.post(
+                    self._url_token, **self._argumentos_post(dados)
+                )
+            except httpx.TransportError as exc:
+                raise Indisponivel(
+                    f"code de transporte ao obter token: {type(exc).__name__}"
+                ) from exc
+            status = resp.status_code
+            if status == 429 or status >= 500:
+                raise Indisponivel(
+                    "banco indisponivel ao obter token",
+                    status_http=status,
+                    resposta_bruta=_safe_body(resp),
+                )
+            if status < 400:
+                break
+            code, description = _oauth_error(resp)
+            detail = _oauth_detail(code, description)
+            if self._is_definitive_refusal(status, code):
+                raise CredenciaisRecusadas(
+                    f"token endpoint refused the credentials (HTTP {status}{detail})",
+                    status_http=status,
+                    resposta_bruta=_safe_body(resp),
+                    oauth_error=code,
+                    oauth_error_description=description,
+                )
+            attempt += 1
+            if attempt >= self._token_attempts:
+                raise Indisponivel(
+                    f"token endpoint answered HTTP {status}{detail} after "
+                    f"{attempt} attempt(s); treated as transient",
+                    status_http=status,
+                    resposta_bruta=_safe_body(resp),
+                )
+            await self._dormir(self._token_backoff_s * 2 ** (attempt - 1))
         try:
             valor, duracao_bruta = self._ler_token(resp.json())
         except (ValueError, KeyError, TypeError) as exc:
@@ -237,6 +354,11 @@ class _OAuth2Cacheado(Autenticador):
         duracao = int(duracao_bruta)
         vida = max(duracao - self._margem, self._margem)
         return _Token(valor, self._relogio() + vida)
+
+    def _is_definitive_refusal(self, status: int, code: str | None) -> bool:
+        """Whether a 4xx token refusal is final (`CredenciaisRecusadas`) rather
+        than possibly transient. Default: the OAuth2 `error` says so."""
+        return code in DEFINITIVE_OAUTH_ERRORS
 
     def _ler_token(self, corpo: Any) -> tuple[str, Any]:
         """Token e duracao (segundos) da resposta. Padrao OAuth2: `access_token`
@@ -350,6 +472,11 @@ class ChaveParaToken(_OAuth2Cacheado):
 
     def _argumentos_post(self, dados: dict[str, str]) -> dict[str, Any]:
         return {"headers": {**self._cabecalhos_pedido(), self._cabecalho: self._chave}}
+
+    def _is_definitive_refusal(self, status: int, code: str | None) -> bool:
+        # Not OAuth2: no `error` body to read. The only input is the key, and a
+        # 401 to this exchange means the key itself was refused.
+        return status == 401 or super()._is_definitive_refusal(status, code)
 
     def _ler_token(self, corpo: Any) -> tuple[str, Any]:
         valor = corpo[self._campo_token]

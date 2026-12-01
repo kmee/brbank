@@ -6,6 +6,7 @@ import pytest
 
 from brbank import (
     Capacidade,
+    CredenciaisRecusadas,
     Encargos,
     Instrucao,
     NaoSuportado,
@@ -122,8 +123,12 @@ async def test_refresh_recusado_e_validacao(falso, dormir):
     adapter = BtgAdapter(
         _config(refresh_token="vencido"), client=falso.cliente(), dormir=dormir
     )
-    with pytest.raises(Validacao, match="credenciais"):
+    with pytest.raises(Validacao, match="refused the credentials") as erro:
         await adapter.registrar_titulo(fazer_titulo())
+    # Expired refresh token: final, someone has to issue a new one.
+    assert isinstance(erro.value, CredenciaisRecusadas)
+    assert erro.value.oauth_error == "invalid_grant"
+    assert "vencido" not in str(erro.value.resposta_bruta)
 
 
 async def test_sandbox_usa_hosts_e_header_do_wiremock(falso, dormir):

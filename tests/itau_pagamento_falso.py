@@ -71,7 +71,7 @@ class ItauPagamentoFalso:
             if pedido.get("grant_type") != "client_credentials" or not pedido.get(
                 "client_secret"
             ):
-                return httpx.Response(401, json={"mensagem": "nao autorizado"})
+                return httpx.Response(401, json={"error": "invalid_client"})
             return httpx.Response(200, json={"access_token": "tok", "expires_in": 300})
         self.cabecalhos.append(dict(request.headers))
         self.hosts.append(request.url.host)

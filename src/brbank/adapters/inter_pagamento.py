@@ -260,6 +260,7 @@ class InterPagamentoAdapter(AdapterPagamento):
         if client is None and ssl_context is None:
             raise Validacao("Inter exige certificado mTLS (tambem no sandbox)")
         auth = OAuth2ClientCredentials(
+            dormir=dormir,
             conta=config.conta,
             url_token=f"{config.url_base}/oauth/v2/token",
             client_id=config.client_id,

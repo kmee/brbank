@@ -295,6 +295,7 @@ class SafrapayAdapter(BankAdapter):
             base_url=config.url_base,
             client=client,
             autenticador=ChaveParaToken(
+                dormir=dormir,
                 chave=config.merchant_token,
                 conta=config.conta,
                 url_token=f"{config.url_base}/v2/merchant/auth",
