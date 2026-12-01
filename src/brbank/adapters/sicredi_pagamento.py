@@ -4,8 +4,8 @@ client_credentials + mTLS).
 
 Sem modulo Odoo de origem. Contrato lido nas referencias e guias do portal
 developers.sicredi.com.br (versoes `.md` do indice `llms.txt`, lidas em
-01/12/2026): `getting-started-multipag`, `aprovação-digital`,
-`situação-de-pagamento`, os guias de boletos, tributos e Pix e as referencias de
+01/12/2026): `getting-started-multipag`, as paginas de aprovacao digital e de
+situacao de pagamento, os guias de boletos, tributos e Pix e as referencias de
 cada rota. Nada rodou contra o banco: `validado_sandbox = False`
 (docs/sicredi-pagamento-duvidas.md).
 
@@ -68,11 +68,11 @@ from brbank.transporte import (
     contexto_tls,
 )
 
-HOST = "https://mtls-api-parceiro.sicredi.com.br"
-URL_PRODUCAO = f"{HOST}/multipag"
-URL_SANDBOX = f"{HOST}/sb/multipag-pagamento-sandbox"
-URL_TOKEN_PRODUCAO = f"{HOST}/thirdparty/auth/token"
-URL_TOKEN_SANDBOX = f"{HOST}/sb/thirdparty/auth/token"
+SERVIDOR = "https://mtls-api-parceiro.sicredi.com.br"
+URL_PRODUCAO = f"{SERVIDOR}/multipag"
+URL_SANDBOX = f"{SERVIDOR}/sb/multipag-pagamento-sandbox"
+URL_TOKEN_PRODUCAO = f"{SERVIDOR}/thirdparty/auth/token"
+URL_TOKEN_SANDBOX = f"{SERVIDOR}/sb/thirdparty/auth/token"
 
 ESCOPOS = {
     "boleto_escrita": "multipag.boleto.pagar",
@@ -231,14 +231,14 @@ class SicrediPagamentoAdapter(AdapterPagamento):
     ) -> None:
         self._config = config
         self._hoje = hoje
-        ssl_context = None
+        contexto = None
         if client is None and config.certificado_pem:
-            ssl_context = contexto_tls(config.certificado_pem, config.chave_pem)
-        if client is None and ssl_context is None:
+            contexto = contexto_tls(config.certificado_pem, config.chave_pem)
+        if client is None and contexto is None:
             raise Validacao(
                 "Sicredi Multipag exige certificado mTLS (tambem no sandbox)"
             )
-        auth = OAuth2ClientCredentials(
+        autenticador = OAuth2ClientCredentials(
             dormir=dormir,
             conta=config.conta,
             url_token=config.url_token,
@@ -251,8 +251,8 @@ class SicrediPagamentoAdapter(AdapterPagamento):
             conta=config.conta,
             base_url=config.url_base,
             client=client,
-            ssl_context=ssl_context,
-            autenticador=auth,
+            ssl_context=contexto,
+            autenticador=autenticador,
             limitador=LimitadorTaxa(config.requisicoes_por_segundo, dormir=dormir),
             retry=retry,
             dormir=dormir,
@@ -288,7 +288,7 @@ class SicrediPagamentoAdapter(AdapterPagamento):
         cabecalhos: Mapping[str, str] | None = None,
         sem_retry: bool = False,
     ) -> dict[str, Any]:
-        resp = await self._transporte.requisitar(
+        resposta = await self._transporte.requisitar(
             metodo,
             caminho,
             operacao=operacao,
@@ -297,13 +297,13 @@ class SicrediPagamentoAdapter(AdapterPagamento):
             cabecalhos=cabecalhos,
             retry=SEM_RETRY if sem_retry else None,
         )
-        if not resp.content:
+        if not resposta.content:
             return {}
         try:
-            dados = resp.json()
+            dados = resposta.json()
         except ValueError as exc:
             raise Validacao(
-                "resposta do Sicredi nao e JSON", status_http=resp.status_code
+                "resposta do Sicredi nao e JSON", status_http=resposta.status_code
             ) from exc
         if not isinstance(dados, dict):
             raise Validacao("resposta do Sicredi fora do formato")
@@ -572,14 +572,14 @@ class SicrediPagamentoAdapter(AdapterPagamento):
         """Comprovante em PDF, so de pagamento efetivado (SUCESSO)."""
         rota, id_transacao = self._separar(id_banco)
         caminho, _escrita, consulta = ROTAS[rota]
-        resp = await self._transporte.requisitar(
+        resposta = await self._transporte.requisitar(
             "GET",
             f"{caminho}/{id_transacao}/comprovantes",
             operacao="comprovante",
             escopo=consulta,
             cabecalhos={**self._cabecalhos_associado(), "Accept": "application/pdf"},
         )
-        return resp.content
+        return resposta.content
 
 
 __all__ = [

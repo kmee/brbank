@@ -8,10 +8,10 @@ associado (o mesmo de producao) e usa dados pre-montados.
 ## Fontes
 
 Portal `developers.sicredi.com.br`, versoes `.md` listadas em `https://developers.sicredi.com.br/llms.txt`,
-lidas em 01/12/2026: `public/docs/getting-started-multipag`, `aprovação-digital`,
-`situação-de-pagamento`, `guia-de-pagamento-de-boletos`, `guia-de-pagamentos-de-tributos`,
-`guia-de-pagamentos-pix`, `webhook`, `códigos-de-erro`, `comprovantes`, `dda`, `glossário` e as
-referencias `public/reference/<rota>.md` de cada rota abaixo. As paginas com a URL versionada
+lidas em 01/12/2026: `public/docs/getting-started-multipag`, as paginas de aprovacao digital,
+situacao de pagamento, codigos de erro e glossario (os nomes dessas paginas levam acento na URL),
+`guia-de-pagamento-de-boletos`, `guia-de-pagamentos-de-tributos`, `guia-de-pagamentos-pix`,
+`webhook`, `comprovantes`, `dda` e as referencias `public/reference/<rota>.md` de cada rota abaixo. As paginas com a URL versionada
 (`v1.0_update_version_doc_multipag_example/...`) respondem 404.
 
 ## Infraestrutura

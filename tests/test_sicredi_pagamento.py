@@ -107,11 +107,11 @@ def lote(*pagamentos):
 def test_contrato_e_registro():
     assert issubclass(SicrediPagamentoAdapter, AdapterPagamento)
     assert obter_classe_pagamento("sicredi") is SicrediPagamentoAdapter
-    caps = SicrediPagamentoAdapter.capacidades_pagamento
+    capacidades = SicrediPagamentoAdapter.capacidades_pagamento
     for cap in ("PIX", "BOLETO", "GUIA", "LOTE_LOCAL", "CANCELAMENTO"):
-        assert CapacidadePagamento[cap] in caps
+        assert CapacidadePagamento[cap] in capacidades
     for cap in ("LIBERACAO", "TRANSFERENCIA", "PIX_QRCODE"):
-        assert CapacidadePagamento[cap] not in caps
+        assert CapacidadePagamento[cap] not in capacidades
     assert SicrediPagamentoAdapter.validado_sandbox is False
     assert "segredo-xyz" not in repr(config())
 

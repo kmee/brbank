@@ -72,11 +72,13 @@ class SicrediPagamentoFalso:
     def de_rota(self, rota: str) -> list[dict]:
         return [c for r, c in self.corpos if r == rota]
 
-    def tratar(self, request: httpx.Request) -> httpx.Response:
-        caminho = request.url.path
-        self.chamadas.append((request.method, caminho))
+    def tratar(self, requisicao: httpx.Request) -> httpx.Response:
+        caminho = requisicao.url.path
+        self.chamadas.append((requisicao.method, caminho))
         if caminho == TOKEN:
-            pedido = dict(p.split("=", 1) for p in request.content.decode().split("&"))
+            pedido = dict(
+                p.split("=", 1) for p in requisicao.content.decode().split("&")
+            )
             self.escopos_pedidos.append(pedido.get("scope", ""))
             if not pedido.get("client_secret") or not pedido.get("scope"):
                 return httpx.Response(401, text="Credenciais invalidas")
@@ -89,27 +91,27 @@ class SicrediPagamentoFalso:
                     "scope": pedido["scope"],
                 },
             )
-        self.cabecalhos.append(dict(request.headers))
-        if request.headers.get("authorization") != "Bearer tok":
+        self.cabecalhos.append(dict(requisicao.headers))
+        if requisicao.headers.get("authorization") != "Bearer tok":
             return httpx.Response(401, text="Token invalido ou esta expirado")
         rota = caminho.removeprefix(PREFIXO)
-        corpo = json.loads(request.content) if request.content else {}
+        corpo = json.loads(requisicao.content) if requisicao.content else {}
         if corpo:
             self.corpos.append((rota, corpo))
         forcadas = self.falhas.get(rota)
         if forcadas:
             falha = forcadas.pop(0)
             if falha == "timeout":
-                raise httpx.ReadTimeout("sem resposta", request=request)
+                raise httpx.ReadTimeout("sem resposta", request=requisicao)
             if falha == 422:
                 return httpx.Response(422, text="Regra de negocio impede a criacao")
             return httpx.Response(falha, text=f"HTTP {falha}")
-        if request.method == "POST" and rota in OBRIGATORIOS:
+        if requisicao.method == "POST" and rota in OBRIGATORIOS:
             return self._criar(rota, corpo)
-        if request.method == "PATCH" and rota.endswith("/cancelamentos"):
+        if requisicao.method == "PATCH" and rota.endswith("/cancelamentos"):
             return self._cancelar(rota.removesuffix("/cancelamentos"), corpo)
-        if request.method == "GET":
-            return self._consultar(rota, request.headers)
+        if requisicao.method == "GET":
+            return self._consultar(rota, requisicao.headers)
         return httpx.Response(404, text="Endpoint ou recurso nao encontrado")
 
     def _criar(self, rota: str, corpo: dict) -> httpx.Response:
