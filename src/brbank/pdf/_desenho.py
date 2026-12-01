@@ -51,11 +51,11 @@ class Desenho(FPDF):
         self.multi_cell(w, entrelinha, latin1(texto), wrapmode="CHAR")
 
     def linha_unica(self, x, y, w, h, texto, tamanho_max=7.0, tamanho_min=4.0):
-        """Draw `texto` on a single line, shrinking the font until it fits `w`.
+        """Escreve `texto` numa linha so, diminuindo a fonte ate caber em `w`.
 
-        A code meant to be copied (the Pix copia e cola) must not wrap: PDF readers
-        copy the line break too, and the bank rejects the code. Returns False, drawing
-        nothing, when it does not fit even at `tamanho_min`.
+        Codigo feito para copiar (o Pix copia e cola) nao pode quebrar: o leitor de
+        PDF copia a quebra de linha junto e o banco recusa o codigo. Devolve False,
+        sem desenhar nada, quando nao cabe nem em `tamanho_min`.
         """
         texto = latin1(texto)
         tamanho = tamanho_max

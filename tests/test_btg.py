@@ -123,11 +123,11 @@ async def test_refresh_recusado_e_validacao(falso, dormir):
     adapter = BtgAdapter(
         _config(refresh_token="vencido"), client=falso.cliente(), dormir=dormir
     )
-    with pytest.raises(Validacao, match="refused the credentials") as erro:
+    with pytest.raises(Validacao, match="credenciais recusadas") as erro:
         await adapter.registrar_titulo(fazer_titulo())
-    # Expired refresh token: final, someone has to issue a new one.
+    # Refresh token vencido: definitivo, alguem precisa emitir outro.
     assert isinstance(erro.value, CredenciaisRecusadas)
-    assert erro.value.oauth_error == "invalid_grant"
+    assert erro.value.erro_oauth == "invalid_grant"
     assert "vencido" not in str(erro.value.resposta_bruta)
 
 
