@@ -380,7 +380,7 @@ async def test_token_password_com_cache_e_invalidacao(falso):
     assert falso.tokens_emitidos == 2
 
 
-async def test_token_refusal_without_oauth_error_is_indisponivel(dormir, dormidas):
+async def test_token_recusado_sem_erro_oauth_e_indisponivel(dormir, dormidas):
     cliente = httpx.AsyncClient(
         transport=httpx.MockTransport(lambda r: httpx.Response(400, json={}))
     )
@@ -388,11 +388,11 @@ async def test_token_refusal_without_oauth_error_is_indisponivel(dormir, dormida
     with pytest.raises(Indisponivel, match="HTTP 400") as erro:
         await adapter.consultar_titulo("1")
     assert erro.value.retryable
-    # The adapter hands its injected sleep to the token flow.
+    # O adapter passa o `dormir` injetado para o fluxo do token.
     assert dormidas == [0.5, 1.0]
 
 
-async def test_token_invalid_grant_raises_credenciais_recusadas(dormir):
+async def test_token_invalid_grant_levanta_credenciais_recusadas(dormir):
     cliente = httpx.AsyncClient(
         transport=httpx.MockTransport(
             lambda r: httpx.Response(400, json={"error": "invalid_grant"})

@@ -4,8 +4,8 @@ import httpx
 import pytest
 
 from brbank.auth import (
-    DEFINITIVE_OAUTH_ERRORS,
-    TOKEN_ATTEMPTS,
+    ERROS_OAUTH_DEFINITIVOS,
+    TENTATIVAS_TOKEN,
     OAuth2ClientCredentials,
     OAuth2ClientCredentialsBasic,
 )
@@ -65,124 +65,126 @@ async def test_repr_nao_vaza_segredo():
     assert "SEGREDO-X" not in repr(auth)
 
 
-# --- token refusals (definitive vs transient) ---------------------------------
+# --- recusa do token (definitiva x transitoria) --------------------------------
 
 
-def token_endpoint(responses, **kw):
-    """Token endpoint that answers `responses` in order (the last one repeats)."""
-    requests = []
-    sleeps = []
+def servidor_token(respostas, **kw):
+    """Servidor de token que responde `respostas` em ordem (a ultima se repete)."""
+    pedidos = []
+    esperas = []
 
-    async def handle(request):
-        requests.append(request)
-        return responses[min(len(requests), len(responses)) - 1]
+    async def responder(pedido):
+        pedidos.append(pedido)
+        return respostas[min(len(pedidos), len(respostas)) - 1]
 
-    async def sleep(seconds):
-        sleeps.append(seconds)
+    async def esperar(segundos):
+        esperas.append(segundos)
 
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
-    kwargs = {
+    cliente = httpx.AsyncClient(transport=httpx.MockTransport(responder))
+    argumentos = {
         "conta": "c",
         "url_token": "https://banco.test/token",
         "client_id": "id-sintetico",
         "client_secret": "SEGREDO-X",
-        "dormir": sleep,
+        "dormir": esperar,
         **kw,
     }
-    cls = kwargs.pop("cls", OAuth2ClientCredentials)
-    return cls(**kwargs), client, requests, sleeps
+    classe = argumentos.pop("classe", OAuth2ClientCredentials)
+    return classe(**argumentos), cliente, pedidos, esperas
 
 
-def granted():
+def concedido():
     return httpx.Response(200, json={"access_token": "tok-1", "expires_in": 300})
 
 
-async def test_transient_4xx_is_retried_until_token_is_granted():
-    auth, client, requests, sleeps = token_endpoint([httpx.Response(400), granted()])
-    headers = await auth.cabecalhos(None, client)
-    assert headers == {"Authorization": "Bearer tok-1"}
-    assert len(requests) == 2
-    assert sleeps == [0.5]
+async def test_4xx_transitorio_repete_ate_conceder_o_token():
+    auth, cliente, pedidos, esperas = servidor_token([httpx.Response(400), concedido()])
+    cabecalhos_lidos = await auth.cabecalhos(None, cliente)
+    assert cabecalhos_lidos == {"Authorization": "Bearer tok-1"}
+    assert len(pedidos) == 2
+    assert esperas == [0.5]
 
 
-async def test_repeated_4xx_without_body_becomes_indisponivel():
-    auth, client, requests, sleeps = token_endpoint([httpx.Response(400)])
+async def test_4xx_repetido_sem_corpo_vira_indisponivel():
+    auth, cliente, pedidos, esperas = servidor_token([httpx.Response(400)])
     with pytest.raises(Indisponivel) as exc:
-        await auth.cabecalhos(None, client)
+        await auth.cabecalhos(None, cliente)
     assert exc.value.retryable
     assert not isinstance(exc.value, Validacao)
     assert exc.value.status_http == 400
     assert "HTTP 400" in str(exc.value)
-    assert len(requests) == TOKEN_ATTEMPTS == 3
-    assert sleeps == [0.5, 1.0]
+    assert len(pedidos) == TENTATIVAS_TOKEN == 3
+    assert esperas == [0.5, 1.0]
 
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 408])
 @pytest.mark.parametrize(
-    "body",
+    "corpo",
     [None, {"error": "invalid_request"}, {"error": "new_error"}, {"message": "x"}],
 )
-async def test_4xx_without_definitive_error_is_transient(status, body):
-    response = httpx.Response(status, json=body) if body else httpx.Response(status)
-    auth, client, requests, _ = token_endpoint([response])
+async def test_4xx_sem_erro_definitivo_e_transitorio(status, corpo):
+    resposta = httpx.Response(status, json=corpo) if corpo else httpx.Response(status)
+    auth, cliente, pedidos, _ = servidor_token([resposta])
     with pytest.raises(Indisponivel):
-        await auth.cabecalhos(None, client)
-    assert len(requests) == 3
+        await auth.cabecalhos(None, cliente)
+    assert len(pedidos) == 3
 
 
-async def test_invalid_client_raises_credenciais_recusadas_without_retry():
-    response = httpx.Response(
+async def test_invalid_client_levanta_credenciais_recusadas_sem_repetir():
+    resposta = httpx.Response(
         401,
         json={"error": "invalid_client", "error_description": "Client unknown"},
     )
-    auth, client, requests, sleeps = token_endpoint([response, granted()])
+    auth, cliente, pedidos, esperas = servidor_token([resposta, concedido()])
     with pytest.raises(CredenciaisRecusadas) as exc:
-        await auth.cabecalhos(None, client)
+        await auth.cabecalhos(None, cliente)
     assert isinstance(exc.value, Validacao)
     assert not exc.value.retryable
     assert exc.value.status_http == 401
-    assert exc.value.oauth_error == "invalid_client"
-    assert exc.value.oauth_error_description == "Client unknown"
+    assert exc.value.erro_oauth == "invalid_client"
+    assert exc.value.descricao_erro_oauth == "Client unknown"
     assert "HTTP 401" in str(exc.value)
     assert "invalid_client" in str(exc.value)
     assert "Client unknown" in str(exc.value)
     assert exc.value.resposta_bruta["error"] == "invalid_client"
-    assert len(requests) == 1
-    assert sleeps == []
+    assert len(pedidos) == 1
+    assert esperas == []
 
 
-@pytest.mark.parametrize("oauth_error_code", sorted(DEFINITIVE_OAUTH_ERRORS))
-async def test_definitive_oauth_errors(oauth_error_code):
-    response = httpx.Response(400, json={"error": oauth_error_code.upper()})
-    auth, client, requests, _ = token_endpoint([response])
+@pytest.mark.parametrize("codigo_oauth", sorted(ERROS_OAUTH_DEFINITIVOS))
+async def test_erros_oauth_definitivos(codigo_oauth):
+    resposta = httpx.Response(400, json={"error": codigo_oauth.upper()})
+    auth, cliente, pedidos, _ = servidor_token([resposta])
     with pytest.raises(CredenciaisRecusadas) as exc:
-        await auth.cabecalhos(None, client)
-    assert exc.value.oauth_error == oauth_error_code
-    assert len(requests) == 1
+        await auth.cabecalhos(None, cliente)
+    assert exc.value.erro_oauth == codigo_oauth
+    assert len(pedidos) == 1
 
 
 @pytest.mark.parametrize("status", [429, 500, 502, 503])
-async def test_429_and_5xx_stay_indisponivel_without_retry(status):
-    auth, client, requests, sleeps = token_endpoint([httpx.Response(status), granted()])
+async def test_429_e_5xx_ficam_indisponivel_sem_repetir(status):
+    auth, cliente, pedidos, esperas = servidor_token(
+        [httpx.Response(status), concedido()]
+    )
     with pytest.raises(Indisponivel, match="indisponivel") as exc:
-        await auth.cabecalhos(None, client)
+        await auth.cabecalhos(None, cliente)
     assert exc.value.status_http == status
-    assert len(requests) == 1
-    assert sleeps == []
+    assert len(pedidos) == 1
+    assert esperas == []
 
 
-async def test_single_token_attempt_does_not_retry():
-    auth, client, requests, sleeps = token_endpoint(
-        [httpx.Response(400), granted()], token_attempts=1
+async def test_uma_tentativa_de_token_nao_repete():
+    auth, cliente, pedidos, esperas = servidor_token(
+        [httpx.Response(400), concedido()], tentativas_token=1
     )
     with pytest.raises(Indisponivel):
-        await auth.cabecalhos(None, client)
-    assert len(requests) == 1
-    assert sleeps == []
+        await auth.cabecalhos(None, cliente)
+    assert len(pedidos) == 1
+    assert esperas == []
 
 
-async def test_definitive_refusal_does_not_leak_secrets():
-    response = httpx.Response(
+async def test_recusa_definitiva_nao_vaza_segredos():
+    resposta = httpx.Response(
         401,
         json={
             "error": "invalid_client",
@@ -193,45 +195,47 @@ async def test_definitive_refusal_does_not_leak_secrets():
             "access_token": "TOKEN-VAZADO",
             "refresh_token": "REFRESH-VAZADO",
             "password": "SENHA-VAZADA",
-            "echo": {"Authorization": "Bearer TOKEN-VAZADO"},
+            "eco": {"Authorization": "Bearer TOKEN-VAZADO"},
         },
     )
-    auth, client, _, _ = token_endpoint([response])
+    auth, cliente, _, _ = servidor_token([resposta])
     with pytest.raises(CredenciaisRecusadas) as exc:
-        await auth.cabecalhos(None, client)
-    texts = [str(exc.value), repr(exc.value.resposta_bruta)]
-    texts.append(str(exc.value.oauth_error_description))
-    for text in texts:
-        for secret in (
+        await auth.cabecalhos(None, cliente)
+    textos = [str(exc.value), repr(exc.value.resposta_bruta)]
+    textos.append(str(exc.value.descricao_erro_oauth))
+    for texto in textos:
+        for segredo in (
             "SEGREDO-X",
             "TOKEN-VAZADO",
             "REFRESH-VAZADO",
             "SENHA-VAZADA",
             "QUJDOlNFR1JFRE8",
         ):
-            assert secret not in text
+            assert segredo not in texto
 
 
-async def test_transient_refusal_with_text_echo_does_not_leak_secrets():
-    basic = "aWQtc2ludGV0aWNvOlNFR1JFRE8tWA=="
-    echo = (
+async def test_recusa_transitoria_com_eco_em_texto_nao_vaza_segredos():
+    credencial_basic = "aWQtc2ludGV0aWNvOlNFR1JFRE8tWA=="
+    eco = (
         "rejected: client_id=id-sintetico&client_secret=SEGREDO-X"
-        f"&grant_type=client_credentials Authorization: Basic {basic} " + "x" * 2000
+        f"&grant_type=client_credentials Authorization: Basic {credencial_basic} "
+        + "x"
+        * 2000
     )
-    auth, client, _, _ = token_endpoint(
-        [httpx.Response(403, text=echo)], cls=OAuth2ClientCredentialsBasic
+    auth, cliente, _, _ = servidor_token(
+        [httpx.Response(403, text=eco)], classe=OAuth2ClientCredentialsBasic
     )
     with pytest.raises(Indisponivel) as exc:
-        await auth.cabecalhos(None, client)
-    raw = exc.value.resposta_bruta
-    assert isinstance(raw, str)
-    assert len(raw) < 600
-    for text in (str(exc.value), raw):
-        assert "SEGREDO-X" not in text
-        assert basic not in text
+        await auth.cabecalhos(None, cliente)
+    bruta = exc.value.resposta_bruta
+    assert isinstance(bruta, str)
+    assert len(bruta) < 600
+    for texto in (str(exc.value), bruta):
+        assert "SEGREDO-X" not in texto
+        assert credencial_basic not in texto
 
 
-async def test_credenciais_recusadas_is_exported():
+async def test_credenciais_recusadas_e_exportada():
     import brbank
 
     assert brbank.CredenciaisRecusadas is CredenciaisRecusadas

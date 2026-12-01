@@ -70,10 +70,10 @@ class BoletoPdf:
     # Sem ele, vale o `titulo.beneficiario`.
     beneficiario: Pessoa | None = None
     instrucoes: tuple[str, ...] = field(default_factory=tuple)
-    # Rebate and discount granted on the title (e.g. a rebate accepted by the bank
-    # after registration). When set, the bill shows `titulo.valor` as the document
-    # value, these deductions and the net amount charged. The barcode is the bank's
-    # and may carry either the document value or the net amount.
+    # Abatimento e desconto concedidos no titulo (ex.: abatimento aceito pelo banco
+    # depois do registro). Com eles, o boleto mostra `titulo.valor` como valor do
+    # documento, as deducoes e o valor cobrado. O codigo de barras e o do banco e
+    # pode trazer tanto o valor do documento quanto o valor liquido.
     abatimento: Decimal | None = None
     desconto: Decimal | None = None
 
@@ -119,30 +119,30 @@ def linha_formatada(linha: str) -> str:
 
 
 def _nosso_numero_bradesco(nosso_numero: str, carteira: str) -> str | None:
-    """CC/NNNNNNNNNNN-D: modulo 11, weights 2..7 from the right over CC + N."""
+    """CC/NNNNNNNNNNN-D: modulo 11, pesos 2 a 7 da direita sobre CC + N."""
     if len(carteira) > 2 or len(nosso_numero) > 11:
         return None
     base = carteira.zfill(2) + nosso_numero.zfill(11)
     soma = sum(int(c) * (2 + i % 6) for i, c in enumerate(reversed(base)))
     resto = soma % 11
-    # The published rule says "P" for remainder 1, but the bank's own system
-    # prints "0" there (and for remainder 0); the bill follows the bank.
+    # A regra publicada diz "P" para resto 1, mas o sistema do proprio banco
+    # imprime "0" ali (e para resto 0); o boleto segue o banco.
     digito = "0" if resto in (0, 1) else str(11 - resto)
     return f"{base[:2]}/{base[2:]}-{digito}"
 
 
-# Bank code -> formatter(nosso_numero, carteira), both digits only. A formatter
-# returns None when the input does not fit its rule.
+# Codigo do banco -> formatador(nosso_numero, carteira), so digitos. O formatador
+# devolve None quando a entrada nao cabe na regra dele.
 _FORMATADORES_NOSSO_NUMERO: dict[str, Callable[[str, str], str | None]] = {
     "237": _nosso_numero_bradesco,
 }
 
 
 def formatar_nosso_numero(banco: str, nosso_numero: str, carteira: str = "") -> str:
-    """Nosso numero as the bank prints it on the bill.
+    """Nosso numero como o banco o imprime no boleto.
 
-    Banks without a rule, a missing carteira, or values that are not digits only
-    (e.g. already formatted) come back unchanged.
+    Banco sem regra, carteira ausente ou valor que nao e so digitos (ex.: ja
+    formatado) voltam sem mudanca.
     """
     formatar = _FORMATADORES_NOSSO_NUMERO.get(banco)
     nosso, cart = (nosso_numero or "").strip(), (carteira or "").strip()
@@ -155,7 +155,8 @@ def formatar_nosso_numero(banco: str, nosso_numero: str, carteira: str = "") -> 
 
 
 def _deducoes(boleto: BoletoPdf) -> Decimal | None:
-    """Rebate plus discount, or None when neither is set (bill unchanged)."""
+    """Abatimento mais desconto, ou None quando nenhum dos dois vem (boleto sem
+    mudanca)."""
     informadas = [
         Decimal(v) for v in (boleto.abatimento, boleto.desconto) if v is not None
     ]
@@ -295,9 +296,9 @@ def _recibo(pdf, cfg, b, benef, nosso, linha, x, y, w):
             "use o Pix copia e cola abaixo.",
             7.5,
         )
-        # One line, so that copying it does not bring a line break along: beside the
-        # QR Code when it fits, otherwise across the whole width below it. Wrapping is
-        # the last resort, for a code too long even for that.
+        # Uma linha so, para a copia nao levar quebra de linha junto: ao lado do QR
+        # Code quando cabe, senao na largura toda abaixo dele. Quebrar a linha e o
+        # ultimo recurso, para um codigo longo demais ate para isso.
         if not (
             pdf.linha_unica(x, y + 11, w - 34, 3, pix, 7, 5.5)
             or pdf.linha_unica(x, y + 31.5, w, 3, pix, 6, 4)

@@ -92,9 +92,9 @@ async def test_token_trocado_uma_vez_e_renovado_apos_401(dormir):
 async def test_chave_recusada_vira_validacao(dormir):
     falso = SafrapayFalso(chave="mk_outra")
     adapter, _ = _adapter(dormir, falso)
-    with pytest.raises(Validacao, match="refused the credentials") as erro:
+    with pytest.raises(Validacao, match="credenciais recusadas") as erro:
         await adapter.consultar_titulo(_ID_QUALQUER)
-    # The key exchange is not OAuth2: a 401 means the key itself was refused.
+    # A troca da chave nao e OAuth2: um 401 quer dizer que a propria chave foi recusada.
     assert isinstance(erro.value, CredenciaisRecusadas)
     assert erro.value.status_http == 401
 
