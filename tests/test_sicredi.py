@@ -255,6 +255,53 @@ async def test_sem_juros_nao_envia_campos_de_juros(dormir):
         assert campo not in corpo
 
 
+async def test_registro_sem_protesto_nem_negativacao_nao_envia_os_campos(dormir):
+    adapter, falso = montar(dormir)
+    await adapter.registrar_titulo(fazer_titulo())
+    assert "diasProtestoAuto" not in falso.ultimo_corpo
+    assert "diasNegativacaoAuto" not in falso.ultimo_corpo
+
+
+async def test_registro_com_protesto_em_dias(dormir):
+    adapter, falso = montar(dormir)
+    assert adapter.suporta(Capacidade.PROTESTO_NO_REGISTRO)
+    titulo = fazer_titulo().model_copy(update={"encargos": Encargos(protesto_dias=5)})
+    await adapter.registrar_titulo(titulo)
+    assert falso.ultimo_corpo["diasProtestoAuto"] == 5
+    assert "diasNegativacaoAuto" not in falso.ultimo_corpo
+
+
+async def test_registro_com_negativacao_em_dias(dormir):
+    adapter, falso = montar(dormir)
+    assert adapter.suporta(Capacidade.NEGATIVACAO_NO_REGISTRO)
+    titulo = fazer_titulo().model_copy(
+        update={"encargos": Encargos(negativacao_dias=15)}
+    )
+    await adapter.registrar_titulo(titulo)
+    assert falso.ultimo_corpo["diasNegativacaoAuto"] == 15
+    assert "diasProtestoAuto" not in falso.ultimo_corpo
+
+
+@pytest.mark.parametrize(
+    "campo, nome_api",
+    [
+        ("protesto_dias", "diasProtestoAuto"),
+        ("negativacao_dias", "diasNegativacaoAuto"),
+    ],
+)
+async def test_dias_automaticos_acima_de_dois_digitos(dormir, campo, nome_api):
+    adapter, falso = montar(dormir)
+    titulo = fazer_titulo().model_copy(update={"encargos": Encargos(**{campo: 99})})
+    await adapter.registrar_titulo(titulo)
+    assert falso.ultimo_corpo[nome_api] == 99
+
+    adapter, falso = montar(dormir)
+    titulo = fazer_titulo().model_copy(update={"encargos": Encargos(**{campo: 100})})
+    with pytest.raises(Validacao, match=f"{nome_api} aceita ate 99"):
+        await adapter.registrar_titulo(titulo)
+    assert falso.chamadas == []
+
+
 async def test_consulta_aceita_tipo_juros_com_prefixo(dormir):
     # Formato visto em producao (27/11/2026) para titulo sem juros.
     adapter, falso = montar(dormir)

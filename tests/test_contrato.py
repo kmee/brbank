@@ -561,5 +561,20 @@ async def test_protesto_no_registro_declarado(ambiente):
     assert registrado.id_banco
 
 
+async def test_negativacao_no_registro_declarada(ambiente):
+    """Quem declara `NEGATIVACAO_NO_REGISTRO` registra com `negativacao_dias`; quem
+    nao declara recusa com `NaoSuportado` em vez de registrar sem a negativacao."""
+    _, adapter, _ = ambiente
+    titulo = fazer_titulo().model_copy(
+        update={"encargos": Encargos(negativacao_dias=15)}
+    )
+    if not adapter.suporta(Capacidade.NEGATIVACAO_NO_REGISTRO):
+        with pytest.raises(NaoSuportado):
+            await adapter.registrar_titulo(titulo)
+        return
+    registrado = await adapter.registrar_titulo(titulo)
+    assert registrado.id_banco
+
+
 async def test_erros_canonicos_herdam_da_base():
     assert not issubclass(Duplicado, Validacao)

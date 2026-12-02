@@ -17,6 +17,9 @@ Escolhas deliberadas:
   PERCENTUAL, `tipoJurosPercentual` MENSAL e `juros` com o percentual ao mes.
   Sem `dataInicioJuros`/`dataInicioMulta`: com elas o boleto sai sempre
   tradicional, sem QR Code; sem elas o banco conta do dia seguinte ao vencimento.
+- Protesto e negativacao automaticos no registro (manual 3.9, p. 25-26):
+  `diasProtestoAuto` e `diasNegativacaoAuto` levam `Encargos.protesto_dias` e
+  `Encargos.negativacao_dias`, ate 99; sem dias, os campos nao vao.
 - Status desconhecido levanta `Validacao`, nunca vira "pago".
 - Instrucao recusada com o codigo 0075 ("titulo esta aguardando confirmacao",
   HTTP 422, visto em producao logo depois do registro) vira `Indisponivel`:
@@ -76,6 +79,8 @@ _MAX_ENDERECO = 40
 _MAX_CIDADE = 25
 _MAX_EMAIL = 40
 _MAX_MENSAGENS = 4
+# `diasProtestoAuto` e `diasNegativacaoAuto` tem 2 digitos (manual 3.9, p. 25-26).
+_MAX_DIAS_AUTO = 99
 _MAX_MENSAGEM = 80
 
 # Campo `situacao` da consulta, comparado sem acento e em maiuscula: o enum do
@@ -264,6 +269,8 @@ class SicrediAdapter(BankAdapter):
         | Capacidade.ALTERACAO
         | Capacidade.WEBHOOK
         | Capacidade.PDF
+        | Capacidade.PROTESTO_NO_REGISTRO
+        | Capacidade.NEGATIVACAO_NO_REGISTRO
     )
     tabela_status: ClassVar[TabelaStatus] = TABELA_STATUS
     instrucoes: ClassVar[frozenset[TipoInstrucao]] = frozenset(
@@ -355,6 +362,18 @@ class SicrediAdapter(BankAdapter):
             payload["tipoDesconto"] = "PERCENTUAL"
             payload["valorDesconto1"] = _numero(enc.desconto_percentual)
             payload["dataDesconto1"] = limite.isoformat()
+        # Protesto ou negativacao automaticos: dias depois do vencimento. Sem dias,
+        # o campo nao vai (o modelo ja recusa os dois juntos).
+        for campo, dias in (
+            ("diasProtestoAuto", enc.protesto_dias),
+            ("diasNegativacaoAuto", enc.negativacao_dias),
+        ):
+            if dias is not None:
+                if dias > _MAX_DIAS_AUTO:
+                    raise Validacao(
+                        f"Sicredi: {campo} aceita ate {_MAX_DIAS_AUTO} dias"
+                    )
+                payload[campo] = dias
         if titulo.mensagens:
             payload["mensagens"] = [
                 m.strip()[:_MAX_MENSAGEM] for m in titulo.mensagens[:_MAX_MENSAGENS]
