@@ -151,6 +151,7 @@ pendente de decisao ate o consumidor conhecer os estados novos.
 | Santander | `santander` (`santander_pagamento`, Payment Hub 1.1.7) | boleto, guia, Pix copia e cola, Pix por chave e por conta, transferencia | local, com autorizacao por `autorizar_lote` | so servidor falso, contrato oficial (`docs/santander-pagamento-duvidas.md`) |
 | Itau | `itau` (`itau_pagamento`, SISPAG v1) | Pix copia e cola, Pix por chave e por conta | local | so servidor falso, contrato de terceiros: a especificacao exige login (`docs/itau-pagamento-duvidas.md`) |
 | Bradesco | `bradesco` (`bradesco_pagamento`, APIs do portal Developers) | Pix por chave e por conta, boleto, guia, transferencia | local, paga na hora, sem liberacao | so servidor falso, contrato oficial (`docs/bradesco-pagamento-duvidas.md`) |
+| Sicredi | `sicredi` (`sicredi_pagamento`, API Multipag) | Pix por chave e por conta, boleto, guia (tributo e concessionaria) | local, aprovacao no canal digital do banco | so servidor falso, contrato oficial (`docs/sicredi-pagamento-duvidas.md`) |
 
 O BB nao tem pagamento por QR na API de lote (so chave e conta).
 
