@@ -130,7 +130,8 @@ o ingles, uma traducao automatica).
     que exigem regras de pagamento proprias (`DIVERGENTE`, `PARCIAL`).
 14. **Fora do contrato:** a rota de lista (`GET bank_slips?status=LIQUIDADO`, exige webhook ativo, ultimos
     90 dias), `CANCELAR_PROTESTO` (ver mudanca sugerida), `participantCode`, `sharing`, `iofPercentage`,
-    desconto com varias datas e protesto no registro (o adapter manda `SEM_PROTESTO`).
+    desconto com varias datas e protesto no registro (o adapter manda `SEM_PROTESTO` e recusa
+    `Encargos.protesto_dias` com `NaoSuportado`).
 
 ## O que falta (quem pergunta: suporte.conectividade@santander.com.br)
 

@@ -860,6 +860,7 @@ class BradescoAdapter(BankAdapter):
     # -- registro ----------------------------------------------------------
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         hibrido = self._config.hibrido
         corpo = (
             self._montar_payload_hibrido(titulo)

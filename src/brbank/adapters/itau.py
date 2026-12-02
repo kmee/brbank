@@ -533,6 +533,7 @@ class ItauAdapter(BankAdapter):
         return resp.status_code == 202 or str(codigo) == "202"
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         cfg = self._config
         nosso_numero = self._nosso_numero(titulo)
         payload = self._montar_payload(titulo, nosso_numero)

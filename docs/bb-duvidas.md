@@ -87,6 +87,14 @@ traz `codigoEstadoTituloCobranca` 1 para o titulo novo e todos os campos que o a
     agenda a nova tentativa. Na homologacao a janela passou de uma hora: registro as ~12:50,
     recusa as 13:23 e aceite as 14:30. A prorrogacao aparece na consulta seguinte; o
     abatimento e a baixa sao processados de forma assincrona (minutos).
+20. **Protesto no registro.** `Encargos.protesto_dias` (inteiro, minimo 1) vai em
+    `quantidadeDiasProtesto` no POST de registro; sem ele o adapter manda 0, como sempre mandou
+    (registro aceito na homologacao com 0). O adapter declara `PROTESTO_NO_REGISTRO`. Nao testado:
+    se a homologacao aceita o registro com dias maior que 0 e se ha limite de dias (minimo ou
+    faixa) do lado do banco. Validar registrando com dias e consultando `quantidadeDiaProtesto` e
+    `dataProtestoTituloCobranca` (como no item 14). Se o POST recusar, o caminho que resta e a
+    instrucao de protesto por PATCH depois da janela do item 19. O convenio precisa ter protesto
+    habilitado no banco.
 
 ## Pix v2 (perfil `bb` do `pix_bacen`)
 

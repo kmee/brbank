@@ -27,7 +27,7 @@ do banco e no swagger publicado. O detalhe e as duvidas de cada banco estao em
 | Asaas (gateway) | `asaas` | API v3: boleto, Pix e fatura hospedada, chave de API | hibrido, alteracao, baixa, PDF, webhook, Pix cob e cobv | oficial (OpenAPI) |
 | Inter (077) | `inter` | Cobranca v3, boleto hibrido | hibrido, so hibrido, baixa, PDF, webhook | Odoo |
 | PinBank | `pinbank` | Boleto, envelope AES-CBC | baixa | Odoo |
-| Banco do Brasil (001) | `bb` | Cobranca v2 | alteracao, baixa | homologacao |
+| Banco do Brasil (001) | `bb` | Cobranca v2 | alteracao, baixa, protesto no registro | homologacao |
 | Banrisul (041) | `banrisul` | Cobranca v1, boleto hibrido | hibrido, alteracao, baixa, PDF | oficial |
 | Bradesco (237) | `bradesco` | Cobranca convencional e com QR Code (`hibrido=True`) | alteracao, baixa, hibrido e webhook por config | oficial |
 | BTG Pactual (208) | `btg` | Banking Collections, bolepix | hibrido, alteracao, baixa, PDF, webhook, emissao assincrona | oficial |
@@ -54,6 +54,13 @@ sem segredo (o Bradesco com `hibrido` nao protesta nem negativa). Hoje: prorroga
 Asaas, Banrisul, BB, BTG, Caixa e Sicredi; mais protesto em Itau e BB (com `dias_protesto`),
 Santander e Sicoob; Bradesco tambem negativa (protesto e negativacao so sem QR Code); C6 so
 prorroga e baixa; Safrapay prorroga e baixa o boleto e so baixa o Pix; Unicred so baixa; Inter, PinBank, Safra e o Pix nenhuma.
+
+Protesto automatico no registro: `Encargos.protesto_dias` (dias depois do vencimento, minimo 1;
+`None` = sem protesto) vai no registro do adapter que declara `Capacidade.PROTESTO_NO_REGISTRO`.
+Hoje so o BB (`quantidadeDiasProtesto`; o registro com dias ainda nao foi visto na homologacao,
+`docs/bb-duvidas.md`). Os outros recusam o titulo com `NaoSuportado` antes de chamar o banco, em
+vez de registrar sem o protesto pedido; quem integra consulta a capacidade antes de oferecer o
+campo. O protesto por instrucao depois do registro continua em `enviar_instrucao`.
 
 Pix (BACEN `/cob`, `/cobv`, `/webhook`) por um adapter generico, `pix_bacen`, com um perfil por PSP
 (host, escopos, headers e quirks): Inter, Banco do Brasil, Sicoob, Sicredi, Itau, Bradesco,

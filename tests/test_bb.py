@@ -127,6 +127,29 @@ async def test_payload_de_registro(adapter, falso):
     assert corpo["beneficiarioFinal"]["tipoInscricao"] == 2
 
 
+async def test_registro_sem_protesto_manda_zero(adapter, falso):
+    await adapter.registrar_titulo(titulo_numerico())
+    assert falso.ultimo_corpo["quantidadeDiasProtesto"] == 0
+
+
+async def test_registro_com_protesto_em_dias(adapter, falso):
+    assert adapter.suporta(Capacidade.PROTESTO_NO_REGISTRO)
+    titulo = titulo_numerico().model_copy(
+        update={
+            "encargos": Encargos(
+                multa_percentual="2", juros_mensal_percentual="1", protesto_dias=5
+            )
+        }
+    )
+    await adapter.registrar_titulo(titulo)
+    corpo = falso.ultimo_corpo
+    assert corpo["quantidadeDiasProtesto"] == 5
+    assert corpo["multa"]["porcentagem"] == 2.0
+    assert corpo["jurosMora"]["porcentagem"] == 1.0
+    # O protesto no registro nao usa nem exige `dias_protesto` da config (PATCH).
+    assert "indicadorProtestar" not in corpo
+
+
 async def test_convenio_de_6_digitos_preenche_a_esquerda(falso, dormir):
     adapter = BancoDoBrasilAdapter(
         config(convenio="123456"), client=falso.cliente(), dormir=dormir

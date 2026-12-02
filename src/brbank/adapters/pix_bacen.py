@@ -635,6 +635,7 @@ class PixBacenAdapter(BankAdapter):
     # --- operacoes ----------------------------------------------------------
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         cfg = self._config
         txid = gerar_txid(cfg.conta, titulo.chave_idempotencia)
         metodo = "PUT"

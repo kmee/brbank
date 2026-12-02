@@ -250,6 +250,7 @@ class InterAdapter(BankAdapter):
         return dados
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         resp = await self._transporte.requisitar(
             "POST",
             "cobranca/v3/cobrancas",
