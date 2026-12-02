@@ -89,12 +89,11 @@ traz `codigoEstadoTituloCobranca` 1 para o titulo novo e todos os campos que o a
     abatimento e a baixa sao processados de forma assincrona (minutos).
 20. **Protesto no registro.** `Encargos.protesto_dias` (inteiro, minimo 1) vai em
     `quantidadeDiasProtesto` no POST de registro; sem ele o adapter manda 0, como sempre mandou
-    (registro aceito na homologacao com 0). O adapter declara `PROTESTO_NO_REGISTRO`. Nao testado:
-    se a homologacao aceita o registro com dias maior que 0 e se ha limite de dias (minimo ou
-    faixa) do lado do banco. Validar registrando com dias e consultando `quantidadeDiaProtesto` e
-    `dataProtestoTituloCobranca` (como no item 14). Se o POST recusar, o caminho que resta e a
-    instrucao de protesto por PATCH depois da janela do item 19. O convenio precisa ter protesto
-    habilitado no banco.
+    (registro aceito na homologacao com 0). O adapter declara `PROTESTO_NO_REGISTRO`. Validado na
+    homologacao em 02/12/2026: registro com 5 dias aceito (REGISTRADO); a consulta trouxe
+    `quantidadeDiaProtesto` 5 e `dataProtestoTituloCobranca` 08/01/2027 para o vencimento de
+    01/01/2027, ou seja, o BB conta os dias em dias uteis. Nao testado: se ha limite de dias
+    (minimo ou faixa) do lado do banco. O convenio precisa ter protesto habilitado no banco.
 
 ## Pix v2 (perfil `bb` do `pix_bacen`)
 
