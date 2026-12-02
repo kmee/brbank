@@ -17,6 +17,7 @@ import pytest
 from brbank import (
     Capacidade,
     Duplicado,
+    Encargos,
     ErroBrbank,
     Instrucao,
     NaoSuportado,
@@ -545,6 +546,19 @@ async def test_instrucoes_declaradas(ambiente):
             pytest.fail(f"{adapter.banco} declara {tipo.value}: {erro}")
         except ErroBrbank:
             pass
+
+
+async def test_protesto_no_registro_declarado(ambiente):
+    """Quem declara `PROTESTO_NO_REGISTRO` registra com `protesto_dias`; quem nao
+    declara recusa com `NaoSuportado` em vez de registrar sem o protesto."""
+    _, adapter, _ = ambiente
+    titulo = fazer_titulo().model_copy(update={"encargos": Encargos(protesto_dias=5)})
+    if not adapter.suporta(Capacidade.PROTESTO_NO_REGISTRO):
+        with pytest.raises(NaoSuportado):
+            await adapter.registrar_titulo(titulo)
+        return
+    registrado = await adapter.registrar_titulo(titulo)
+    assert registrado.id_banco
 
 
 async def test_erros_canonicos_herdam_da_base():

@@ -87,8 +87,8 @@ credenciado):
    manda `juros: {tipoJuros: "TAXAMENSAL"|"ISENTO", valor, data}` e
    `multa: {tipoMulta: "PERCENTUAL"|"ISENTO", percentual, data}`. Formatos incompativeis:
    decidir pelo swagger.
-10. **Campos que o ACBr manda e o adapter omite:** `quantidadeDiasProtesto` (o modelo nao
-    tem protesto), `campoLivre`, `fidc`, `danfe` (vazios no ACBr). `diasDevolucao` so vai
+10. **Campos que o ACBr manda e o adapter omite:** `quantidadeDiasProtesto` (so o ACBr
+    cita: `Encargos.protesto_dias` levanta `NaoSuportado`), `campoLivre`, `fidc`, `danfe` (vazios no ACBr). `diasDevolucao` so vai
     quando o titulo tem `dias_baixa_automatica` ou a config tem `dias_devolucao` (o ACBr fixa
     90). Se a homologacao exigir algum deles, incluir.
 11. **`codigoMoeda` e `carteira`.** Enviamos `documento.codigoMoeda = 9` (ACBr). A integracao

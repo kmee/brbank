@@ -375,6 +375,7 @@ class C6Adapter(BankAdapter):
         )
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         payload = self._montar_payload(titulo)
         resp = await self._transporte.requisitar(
             "POST",

@@ -512,6 +512,7 @@ class SafrapayAdapter(BankAdapter):
         return {"charge": cobranca}
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         existente = await self._buscar_por_referencia(titulo.chave_idempotencia)
         if existente is not None:
             raise Duplicado(

@@ -596,6 +596,7 @@ class SantanderAdapter(BankAdapter):
     # -- operacoes ---------------------------------------------------------
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         nosso_numero = self._nosso_numero(titulo)
         try:
             resp = await self._chamar(

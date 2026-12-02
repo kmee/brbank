@@ -20,3 +20,5 @@ class Capacidade(Flag):
     RECORRENCIA = auto()
     # Pagina hospedada para o pagador informar o cartao.
     CHECKOUT = auto()
+    # Protesto em dias no registro do titulo (`Encargos.protesto_dias`).
+    PROTESTO_NO_REGISTRO = auto()

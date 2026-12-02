@@ -14,6 +14,9 @@ Pontos do contrato:
   fronteira, o resto e Decimal).
 - A referencia do titulo (`id_banco`) e o `numeroTituloCliente` de 20 digitos:
   "000" + convenio (7, com zeros a esquerda) + nosso numero (10).
+- Protesto automatico no registro: `quantidadeDiasProtesto` leva
+  `Encargos.protesto_dias` (0 sem protesto). O PATCH de protesto foi validado na
+  homologacao; o registro com dias maior que 0 ainda nao (docs/bb-duvidas.md, item 20).
 """
 
 import asyncio
@@ -139,7 +142,8 @@ class BBConfig:
     credenciais_no_corpo: bool | None = None
     requisicoes_por_segundo: float | None = None
     # Dias para o cartorio na instrucao de protesto (`protesto.quantidadeDiasProtesto`
-    # do PATCH). None: o protesto nao e oferecido.
+    # do PATCH). None: o protesto nao e oferecido. O protesto no registro vem do
+    # titulo (`Encargos.protesto_dias`), nao daqui.
     dias_protesto: int | None = None
 
     def __post_init__(self) -> None:
@@ -287,7 +291,9 @@ class BancoDoBrasilAdapter(BankAdapter):
     banco: ClassVar[str] = "bb"
     nome_exibicao: ClassVar[str] = "Banco do Brasil (001)"
     digitos_nosso_numero: ClassVar[int | None] = 10
-    capacidades: ClassVar[Capacidade] = Capacidade.ALTERACAO | Capacidade.BAIXA
+    capacidades: ClassVar[Capacidade] = (
+        Capacidade.ALTERACAO | Capacidade.BAIXA | Capacidade.PROTESTO_NO_REGISTRO
+    )
     tabela_status: ClassVar[TabelaStatus] = TABELA_STATUS
     instrucoes: ClassVar[frozenset[TipoInstrucao]] = frozenset(
         {
@@ -414,7 +420,8 @@ class BancoDoBrasilAdapter(BankAdapter):
             "dataVencimento": _fmt(titulo.vencimento),
             "valorOriginal": _numero(titulo.valor),
             "valorAbatimento": _numero(enc.abatimento or Decimal(0)),
-            "quantidadeDiasProtesto": 0,
+            # Protesto automatico: dias depois do vencimento; 0 = sem protesto.
+            "quantidadeDiasProtesto": enc.protesto_dias or 0,
             "codigoAceite": "N",
             "codigoTipoTitulo": TIPOS_TITULO[cfg.especie],
             "descricaoTipoTitulo": cfg.especie,
@@ -464,6 +471,7 @@ class BancoDoBrasilAdapter(BankAdapter):
     # -- operacoes ---------------------------------------------------------
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         chave = titulo.chave_idempotencia
         trava = self._travas.setdefault(chave, asyncio.Lock())
         async with trava:

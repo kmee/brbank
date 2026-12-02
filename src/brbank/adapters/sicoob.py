@@ -334,6 +334,7 @@ class SicoobAdapter(BankAdapter):
         return resultado
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         resp = await self._transporte.requisitar(
             "POST",
             "boletos",

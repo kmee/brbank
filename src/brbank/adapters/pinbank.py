@@ -239,6 +239,7 @@ class PinbankAdapter(BankAdapter):
         )
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         chave = titulo.chave_idempotencia
         trava = self._travas.setdefault(chave, asyncio.Lock())
         async with trava:

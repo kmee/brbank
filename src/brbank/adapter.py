@@ -51,6 +51,13 @@ class BankAdapter(ABC):
         if not self.suporta(capacidade):
             raise NaoSuportado(f"{self.banco} nao declara {capacidade.name}")
 
+    def exigir_encargos(self, titulo: Titulo) -> None:
+        """Recusa, antes de chamar o banco, o encargo que o adapter nao envia no
+        registro. Todo `registrar_titulo` chama no inicio; a suite de contrato
+        confere."""
+        if titulo.encargos.protesto_dias is not None:
+            self.exigir(Capacidade.PROTESTO_NO_REGISTRO)
+
     @abstractmethod
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado: ...
 

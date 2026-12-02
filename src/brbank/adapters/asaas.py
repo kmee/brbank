@@ -594,6 +594,7 @@ class AsaasAdapter(BankAdapter, AdapterRecorrencia):
         )
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         existente = await self._listar_um(
             "payments", {"externalReference": titulo.chave_idempotencia}
         )

@@ -75,6 +75,14 @@ def test_desconto_exige_percentual_e_dias():
         Encargos(desconto_percentual="5")
 
 
+def test_protesto_dias_opcional_e_no_minimo_um():
+    assert Encargos().protesto_dias is None
+    assert Encargos(protesto_dias=1).protesto_dias == 1
+    for invalido in (0, -3):
+        with pytest.raises(ValidationError):
+            Encargos(protesto_dias=invalido)
+
+
 def test_mascara_dados_pessoais():
     saida = mascarar(
         {

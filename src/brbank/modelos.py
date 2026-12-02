@@ -85,6 +85,11 @@ class Encargos(_Modelo):
     desconto_percentual: Valor | None = Field(default=None, ge=0)
     desconto_dias_antes: int | None = Field(default=None, ge=0)
     abatimento: Valor | None = Field(default=None, ge=0)
+    # Dias depois do vencimento para o banco protestar o titulo, enviados no
+    # registro. None: sem protesto no registro (o adapter manda o padrao dele).
+    # So o adapter com `Capacidade.PROTESTO_NO_REGISTRO` aceita; os outros
+    # recusam o titulo com `NaoSuportado` antes de chamar o banco.
+    protesto_dias: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _desconto_completo(self) -> "Encargos":

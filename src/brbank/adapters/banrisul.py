@@ -459,6 +459,7 @@ class BanrisulAdapter(BankAdapter):
     # -- operacoes ---------------------------------------------------------
 
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado:
+        self.exigir_encargos(titulo)
         payload = self._montar_payload(titulo)
         enviado = payload["titulo"].get("nosso_numero")
         try:
