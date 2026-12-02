@@ -22,3 +22,5 @@ class Capacidade(Flag):
     CHECKOUT = auto()
     # Protesto em dias no registro do titulo (`Encargos.protesto_dias`).
     PROTESTO_NO_REGISTRO = auto()
+    # Negativacao em dias no registro do titulo (`Encargos.negativacao_dias`).
+    NEGATIVACAO_NO_REGISTRO = auto()

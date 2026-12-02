@@ -85,9 +85,9 @@ cinco registros com retorno e PDF enviados por e-mail ao banco).
     o banco rejeita.
 15. **Instrucoes fora da API.** Protesto e negativacao so existem no registro (`protesto`
     codigos 1, 3, 7, 8), nao como alteracao: `PROTESTO` e `NEGATIVACAO` levantam
-    `NaoSuportado`. O registro nao manda `protesto`: `Encargos.protesto_dias` levanta
-    `NaoSuportado` ate a relacao dos codigos com os dias ser confirmada, e vale a instrucao
-    permanente do convenio.
+    `NaoSuportado`. O registro nao manda `protesto`: `Encargos.protesto_dias` e
+    `Encargos.negativacao_dias` levantam `NaoSuportado` ate a relacao dos codigos com os dias
+    ser confirmada, e vale a instrucao permanente do convenio.
 16. **Encargos.** Juros mensal -> codigo 2 com `taxa` (2 casas); multa percentual -> codigo 2
     com `taxa` de UMA casa decimal (padrao oficial `^\d{1,4}\.\d{1}$`), percentual com mais
     casas e recusado em vez de arredondado; desconto -> codigo 2 (percentual ate a data),

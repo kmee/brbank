@@ -57,6 +57,8 @@ class BankAdapter(ABC):
         confere."""
         if titulo.encargos.protesto_dias is not None:
             self.exigir(Capacidade.PROTESTO_NO_REGISTRO)
+        if titulo.encargos.negativacao_dias is not None:
+            self.exigir(Capacidade.NEGATIVACAO_NO_REGISTRO)
 
     @abstractmethod
     async def registrar_titulo(self, titulo: Titulo) -> TituloRegistrado: ...

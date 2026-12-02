@@ -90,11 +90,23 @@ class Encargos(_Modelo):
     # So o adapter com `Capacidade.PROTESTO_NO_REGISTRO` aceita; os outros
     # recusam o titulo com `NaoSuportado` antes de chamar o banco.
     protesto_dias: int | None = Field(default=None, ge=1)
+    # Dias depois do vencimento para o banco negativar o pagador, enviados no
+    # registro. None: sem negativacao no registro. So o adapter com
+    # `Capacidade.NEGATIVACAO_NO_REGISTRO` aceita; os outros recusam o titulo com
+    # `NaoSuportado` antes de chamar o banco. Nao combina com `protesto_dias`.
+    negativacao_dias: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _desconto_completo(self) -> "Encargos":
         if (self.desconto_percentual is None) != (self.desconto_dias_antes is None):
             raise ValueError("desconto exige percentual e dias antes juntos")
+        return self
+
+    @model_validator(mode="after")
+    def _protesto_ou_negativacao(self) -> "Encargos":
+        # O titulo vai para o cartorio ou para o biro de credito, nao para os dois.
+        if self.protesto_dias is not None and self.negativacao_dias is not None:
+            raise ValueError("protesto_dias e negativacao_dias sao excludentes")
         return self
 
 

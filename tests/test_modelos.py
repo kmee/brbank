@@ -83,6 +83,19 @@ def test_protesto_dias_opcional_e_no_minimo_um():
             Encargos(protesto_dias=invalido)
 
 
+def test_negativacao_dias_opcional_e_no_minimo_um():
+    assert Encargos().negativacao_dias is None
+    assert Encargos(negativacao_dias=1).negativacao_dias == 1
+    for invalido in (0, -3):
+        with pytest.raises(ValidationError):
+            Encargos(negativacao_dias=invalido)
+
+
+def test_protesto_e_negativacao_sao_excludentes():
+    with pytest.raises(ValidationError, match="excludentes"):
+        Encargos(protesto_dias=5, negativacao_dias=15)
+
+
 def test_mascara_dados_pessoais():
     saida = mascarar(
         {

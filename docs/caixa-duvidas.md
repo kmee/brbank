@@ -81,8 +81,8 @@ alterar e baixar com um beneficiario habilitado, com valor baixo.
     recusadas.
 13. **POS_VENCIMENTO.** Obrigatorio. O adapter manda `DEVOLVER` com `dias_baixa_automatica` do
     titulo ou `dias_devolucao_padrao` (0, valor que o ACBr manda). O efeito de 0 dias nao esta
-    documentado. Protesto no registro (`Encargos.protesto_dias`) levanta `NaoSuportado`;
-    negativacao no registro nao existe no modelo canonico.
+    documentado. Protesto e negativacao no registro (`Encargos.protesto_dias` e
+    `Encargos.negativacao_dias`) levantam `NaoSuportado`.
 14. **Instrucoes.** PRORROGACAO e ABATIMENTO por ALTERA_BOLETO com so os campos alterados (o ACBr
     reenvia o titulo inteiro); BAIXA por BAIXA_BOLETO. PROTESTO (ALTERA com ACAO PROTESTAR exige
     numero de dias, que a `Instrucao` nao traz) e NEGATIVACAO levantam `NaoSuportado`.

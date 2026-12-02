@@ -74,8 +74,9 @@ Toda chamada leva `Authorization: Bearer`, `cooperativa` e `apiKey`. Sem mTLS.
 9. **Sem campo na emissao:** abatimento, baixa automatica por dias e beneficiario final
    (sacador avalista). Os dois primeiros sao recusados com `Validacao`; o beneficiario
    final e ignorado (o portal cita "beneficiario original" so numa mensagem de erro).
-   Protesto e negativacao automaticos existem na API; `Encargos.protesto_dias` levanta
-   `NaoSuportado` ate o campo do registro ser mapeado.
+   Protesto e negativacao automaticos existem na API; `Encargos.protesto_dias` e
+   `Encargos.negativacao_dias` levantam `NaoSuportado` ate os campos do registro serem
+   mapeados.
 10. **Pagador.** `nomeFantasia` e obrigatorio para PJ e o modelo nao tem: vai a razao
     social. Textos sao truncados aos limites do dicionario (nome 40, logradouro 60,
     bairro 40, cidade 50, complemento 30, mensagens 6 x 80); `numero` acima de 5

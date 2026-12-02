@@ -94,6 +94,8 @@ traz `codigoEstadoTituloCobranca` 1 para o titulo novo e todos os campos que o a
     `quantidadeDiaProtesto` 5 e `dataProtestoTituloCobranca` 08/01/2027 para o vencimento de
     01/01/2027, ou seja, o BB conta os dias em dias uteis. Nao testado: se ha limite de dias
     (minimo ou faixa) do lado do banco. O convenio precisa ter protesto habilitado no banco.
+    Negativacao no registro: o contrato do BB nao foi conferido, o adapter nao declara
+    `NEGATIVACAO_NO_REGISTRO` e `Encargos.negativacao_dias` levanta `NaoSuportado`.
 
 ## Pix v2 (perfil `bb` do `pix_bacen`)
 

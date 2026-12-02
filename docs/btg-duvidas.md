@@ -98,7 +98,8 @@ Hosts: `api.empresas.btgpactual.com` e `api.sandbox.empresas.btgpactual.com`. To
 10. **Protesto e negativacao.** Existem como `detail.protest` e `detail.badCredit`
     (`APPLICABLE` + data), no registro e no PUT, e ha endpoints de negativacao em lote. O
     modelo canonico nao traz a data, entao `PROTESTO` e `NEGATIVACAO` levantam `NaoSuportado`,
-    e `Encargos.protesto_dias` (dias, nao data) tambem, no registro.
+    e `Encargos.protesto_dias` e `Encargos.negativacao_dias` (dias, nao data) tambem, no
+    registro.
 11. **Webhook.** Envelope `{webhookId, event, data}` e `data` = cobranca. Eventos:
     `collections.created`, `collections.paid`, `collections.expired` e `collections.cancelled`
     (a ficha grafa `colections.cancelled` na tabela; aceitamos as duas grafias). O BTG manda o

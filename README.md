@@ -38,7 +38,7 @@ do banco e no swagger publicado. O detalhe e as duvidas de cada banco estao em
 | Safrapay (gateway Safra) | `safrapay` | Gateway v2: boleto ou Pix (QR de 30 min), MerchantToken | alteracao, baixa, PDF, webhook, Pix cob, emissao e instrucao assincronas | oficial (portal de desenvolvedores) |
 | Santander (033) | `santander` | Gestao de Boletos v2 (workspace) | hibrido (com chave Pix), alteracao, baixa, PDF, webhook | oficial |
 | Sicoob (756) | `sicoob` | Cobranca v3, boleto hibrido | hibrido, alteracao, baixa, PDF | sandbox e swagger |
-| Sicredi (748) | `sicredi` | Cobranca v2 | hibrido, alteracao, baixa, webhook | publica e terceiros |
+| Sicredi (748) | `sicredi` | Cobranca v2 | hibrido, alteracao, baixa, webhook, protesto e negativacao no registro | publica e terceiros |
 | Unicred (136) | `unicred` | Cobranca, API key + usuario | baixa, PDF, webhook cifrado, emissao assincrona | oficial |
 
 Cada adapter declara tambem, como atributos da classe, `nome_exibicao` (o nome que as telas
@@ -57,10 +57,14 @@ prorroga e baixa; Safrapay prorroga e baixa o boleto e so baixa o Pix; Unicred s
 
 Protesto automatico no registro: `Encargos.protesto_dias` (dias depois do vencimento, minimo 1;
 `None` = sem protesto) vai no registro do adapter que declara `Capacidade.PROTESTO_NO_REGISTRO`.
-Hoje so o BB (`quantidadeDiasProtesto`; o registro com dias ainda nao foi visto na homologacao,
-`docs/bb-duvidas.md`). Os outros recusam o titulo com `NaoSuportado` antes de chamar o banco, em
-vez de registrar sem o protesto pedido; quem integra consulta a capacidade antes de oferecer o
-campo. O protesto por instrucao depois do registro continua em `enviar_instrucao`.
+Hoje o BB (`quantidadeDiasProtesto`, validado na homologacao, `docs/bb-duvidas.md`) e o Sicredi
+(`diasProtestoAuto`, ate 99 dias). Negativacao automatica no registro, do mesmo jeito:
+`Encargos.negativacao_dias` com `Capacidade.NEGATIVACAO_NO_REGISTRO`, hoje so o Sicredi
+(`diasNegativacaoAuto`, ate 99 dias). Os dois campos sao excludentes: o modelo recusa o titulo
+com ambos. Os outros adapters recusam o titulo com `NaoSuportado` antes de chamar o banco, em
+vez de registrar sem o protesto ou a negativacao pedidos; quem integra consulta a capacidade
+antes de oferecer o campo. O protesto e a negativacao por instrucao depois do registro continuam
+em `enviar_instrucao`.
 
 Pix (BACEN `/cob`, `/cobv`, `/webhook`) por um adapter generico, `pix_bacen`, com um perfil por PSP
 (host, escopos, headers e quirks): Inter, Banco do Brasil, Sicoob, Sicredi, Itau, Bradesco,

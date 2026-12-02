@@ -86,6 +86,14 @@ manual; com ele o sandbox registrou. Valores fixos do sandbox (manual 3.9): coop
    `dataDesconto1 = vencimento - dias`; semantica do percentual nao confirmada.
 5. **Abatimento no registro** e **baixa automatica**: a V2 do ACBr nao envia;
    recusados. Abatimento existe como instrucao (`conceder-abatimento`).
+   **Protesto e negativacao automaticos** (issue #39): manual 3.9 (p. 25-26),
+   `diasProtestoAuto` e `diasNegativacaoAuto`, inteiros de 2 digitos, dias depois do
+   vencimento, excludentes. Vem de `Encargos.protesto_dias` e `Encargos.negativacao_dias`
+   (o modelo recusa os dois juntos; acima de 99 e `Validacao` antes de chamar o banco);
+   sem eles, os campos nao vao e vale o que o convenio define. O adapter declara
+   `PROTESTO_NO_REGISTRO` e `NEGATIVACAO_NO_REGISTRO`. Nao conferido: se o boleto hibrido
+   aceita os campos, se ha minimo de dias do lado do banco, se os dias sao corridos ou
+   uteis e se o convenio precisa ter protesto ou negativacao habilitados.
 6. **Valores como numero JSON** (float na fronteira, 2 casas), como o ACBr.
 7. **Endereco.** `endereco` = `logradouro,numero complemento` em 40 posicoes: o numero
    nunca e cortado, o logradouro e cortado para caber o numero e o complemento entra so no
