@@ -235,9 +235,7 @@ class InterExtratoAdapter(AdapterExtrato):
                 "tamanhoPagina": TAMANHO_PAGINA,
             }
         )
-        dados = await self._json(
-            f"extrato/completo?{consulta}", "extrato", cabecalhos
-        )
+        dados = await self._json(f"extrato/completo?{consulta}", "extrato", cabecalhos)
         # Le o extrato antes do saldo: lancamento ilegivel nao dispara outra rota.
         pagina_extrato = self._pagina(dados, int(pagina), ())
         saldos: tuple[SaldoExtrato, ...] = ()
@@ -301,10 +299,7 @@ class InterExtratoAdapter(AdapterExtrato):
         bruto_detalhe = linha.get("detalhes")
         detalhes = bruto_detalhe if isinstance(bruto_detalhe, dict) else {}
         texto = (
-            titulo
-            or descricao
-            or _texto(linha.get("tipoTransacao"))
-            or "lancamento"
+            titulo or descricao or _texto(linha.get("tipoTransacao")) or "lancamento"
         )
         extra = descricao if titulo and descricao and descricao != titulo else None
         return LancamentoExtrato(
@@ -334,9 +329,13 @@ def _contraparte_documento(detalhes: dict[str, Any], sinal: str) -> str | None:
 
 def _contraparte_campo(detalhes: dict[str, Any], sinal: str, qual: str) -> str | None:
     if qual == "agencia":
-        chaves = ("agenciaPagador", "agencia") if sinal == "C" else (
-            "agenciaRecebedor",
-            "agencia",
+        chaves = (
+            ("agenciaPagador", "agencia")
+            if sinal == "C"
+            else (
+                "agenciaRecebedor",
+                "agencia",
+            )
         )
     else:
         chaves = (
