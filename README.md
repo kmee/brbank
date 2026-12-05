@@ -169,8 +169,21 @@ O BB nao tem pagamento por QR na API de lote (so chave e conta).
 `brbank.extrato` define `AdapterExtrato`: `listar_lancamentos(conta, desde, ate, cursor)`
 paginado, lancamentos (`LancamentoExtrato`, valor positivo com sinal C/D) separados das linhas
 de saldo. No Odoo o consumidor e um provider do `account_statement_import_online` da OCA.
-Primeiro adapter: `brbank.adapters.bb_extrato` (Extratos v2 do BB, mTLS, ainda sem validacao).
-Como validar contra o BB: `docs/bb-homologacao.md`.
+Os adapters ficam no entry point `brbank.adapters_extrato` (`listar_adapters_extrato`,
+`obter_classe_extrato`): o chamador le `capacidades_extrato` sem instanciar. Nenhum extrato
+foi validado em sandbox (`validado_sandbox = False`).
+
+| Banco | Adapter (`brbank.adapters_extrato`) | Saldo | Lancamentos | Fonte |
+| --- | --- | --- | --- | --- |
+| Banco do Brasil | `bb` (`bb_extrato`, Extratos v2) | sim (historico 0 e 999 no proprio extrato) | sim, pagina de ate 120, periodo de 31 dias | OpenAPI oficial; sem certificado de homologacao (`docs/bb-homologacao.md`) |
+| Inter | `inter` (`inter_extrato`, Banking v2) | sim (`GET /banking/v2/saldo`, campo `disponivel`) | sim (`GET /banking/v2/extrato/completo`, 90 dias, pagina desde 0) | OpenAPI oficial (`docs/inter-extrato-duvidas.md`) |
+| Itau | `itau` (`itau_extrato`, Account Statement v1) | sim (`balances` do extrato: disponivel vira FINAL) | sim (`GET /account-statement/v1/statements/{agencia+conta+dac}`) | publica e terceiros: a spec do portal exige login (`docs/itau-extrato-duvidas.md`) |
+| Sicoob | `sicoob` (`sicoob_extrato`, Conta Corrente v4) | sim (`saldoAnterior` e `saldoAtual` no extrato) | sim, um mes por chamada, ultimos 3 meses | portal Conta Corrente; swagger exige login (`docs/sicoob-extrato-duvidas.md`) |
+
+O `GET /saldo` do Sicoob (posicao de agora, sem periodo) nao entra na pagina do extrato:
+num periodo passado ele nao e o saldo daquele mes. Poupanca do Sicoob e outra API e fica
+de fora. O Itau tambem tem `GET /balances` (posicao rapida, sem periodo); a pagina usa os
+`balances` que ja vem com os lancamentos.
 
 ## Boleto, guia e Pix copia e cola
 

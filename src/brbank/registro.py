@@ -3,6 +3,7 @@
 `brbank.adapters`: cobranca (`BankAdapter`). `brbank.adapters_pagamento`: pagamento
 (`AdapterPagamento`), por banco; o Odoo descobre o suporte a Pix copia e cola por
 `obter_classe_pagamento(nome).capacidades_pagamento`, sem instanciar.
+`brbank.adapters_extrato`: extrato (`AdapterExtrato`), pelo mesmo motivo.
 """
 
 from importlib.metadata import entry_points
@@ -10,10 +11,12 @@ from typing import Any
 
 from brbank.adapter import BankAdapter
 from brbank.erros import AdapterNaoEncontrado
+from brbank.extrato import AdapterExtrato
 from brbank.pagamento import AdapterPagamento
 
 GRUPO = "brbank.adapters"
 GRUPO_PAGAMENTO = "brbank.adapters_pagamento"
+GRUPO_EXTRATO = "brbank.adapters_extrato"
 _manuais: dict[str, type[BankAdapter]] = {}
 
 
@@ -58,3 +61,21 @@ def obter_classe_pagamento(nome: str) -> type[AdapterPagamento]:
 
 def criar_adapter_pagamento(nome: str, *args: Any, **kwargs: Any) -> AdapterPagamento:
     return obter_classe_pagamento(nome)(*args, **kwargs)
+
+
+def listar_adapters_extrato() -> list[str]:
+    return sorted({ep.name for ep in entry_points(group=GRUPO_EXTRATO)})
+
+
+def obter_classe_extrato(nome: str) -> type[AdapterExtrato]:
+    for ep in entry_points(group=GRUPO_EXTRATO):
+        if ep.name == nome:
+            return ep.load()
+    raise AdapterNaoEncontrado(
+        f"adapter de extrato {nome!r} nao instalado "
+        f"(disponiveis: {listar_adapters_extrato()})"
+    )
+
+
+def criar_adapter_extrato(nome: str, *args: Any, **kwargs: Any) -> AdapterExtrato:
+    return obter_classe_extrato(nome)(*args, **kwargs)
