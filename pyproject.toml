@@ -57,6 +57,12 @@ sicredi = "brbank.adapters.sicredi:SicrediAdapter"
 unicred = "brbank.adapters.unicred:UnicredAdapter"
 pix_bacen = "brbank.adapters.pix_bacen:PixBacenAdapter"
 
+[project.entry-points."brbank.adapters_extrato"]
+bb = "brbank.adapters.bb_extrato:BancoDoBrasilExtratoAdapter"
+inter = "brbank.adapters.inter_extrato:InterExtratoAdapter"
+itau = "brbank.adapters.itau_extrato:ItauExtratoAdapter"
+sicoob = "brbank.adapters.sicoob_extrato:SicoobExtratoAdapter"
+
 [project.entry-points."brbank.adapters_pagamento"]
 bb = "brbank.adapters.bb_pagamento:BancoDoBrasilPagamentoAdapter"
 bradesco = "brbank.adapters.bradesco_pagamento:BradescoPagamentoAdapter"
