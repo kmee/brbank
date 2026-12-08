@@ -74,6 +74,19 @@ class Desenho(FPDF):
             self.set_xy(x, y + i * entrelinha)
             self.cell(w, entrelinha, latin1(linha))
 
+    def logo(self, caminho, x, y, h):
+        """Imagem com altura `h`, a largura pela proporcao; devolve a largura desenhada.
+
+        Devolve 0, sem desenhar nada, quando o arquivo nao existe ou o fpdf2 nao
+        consegue ler: quem chama escreve o nome no lugar.
+        """
+        if not caminho.is_file():
+            return 0
+        try:
+            return self.image(str(caminho), x=x, y=y, h=h).rendered_width
+        except (OSError, ValueError, SyntaxError):
+            return 0
+
     def corte(self, y, x0, x1, legenda):
         self.set_dash_pattern(dash=1, gap=1)
         self.line(x0, y, x1, y)
