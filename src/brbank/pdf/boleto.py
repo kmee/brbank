@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from brbank.erros import NaoSuportado, Validacao
 from brbank.instrumento import (
@@ -38,6 +39,12 @@ BANCOS = {
     "748": ("748-X", "Banco Cooperativo Sicredi S.A."),
     "756": ("756-0", "Sicoob"),
 }
+
+# Logo de cada banco (`<codigo>.svg`), no cabecalho do recibo e da ficha. Banco sem
+# arquivo aqui sai com o nome em texto. Origem e licenca: logos/FONTES.md. Com
+# ALTURA_LOGO, todo logo cabe nos 52 mm antes do codigo do banco (teste).
+LOGOS = Path(__file__).parent / "logos"
+ALTURA_LOGO = 6.0
 
 
 @dataclass(frozen=True)
@@ -210,6 +217,11 @@ def codigos(boleto: BoletoPdf) -> tuple[str, str]:
 def _instrucoes(boleto: BoletoPdf) -> list[str]:
     linhas = list(boleto.instrucoes) + list(boleto.titulo.mensagens)
     enc = boleto.titulo.encargos
+    if enc.desconto_percentual and enc.desconto_dias_antes is not None:
+        limite = boleto.titulo.vencimento - timedelta(days=enc.desconto_dias_antes)
+        linhas.append(
+            f"Até {_data(limite)}, desconto de {_dinheiro(enc.desconto_percentual)}%."
+        )
     if enc.multa_percentual:
         linhas.append(
             f"Após o vencimento, multa de {_dinheiro(enc.multa_percentual)}%."
@@ -233,7 +245,8 @@ def _matriz_qr(texto: str) -> list[list[bool]]:
 
 def _cabecalho(pdf, x, y, largura, banco, direita, tamanho_direita):
     codigo, nome = BANCOS.get(banco, (banco, ""))
-    pdf.texto(x, y, 52, 7, nome, 9, "B")
+    if not pdf.logo(LOGOS / f"{banco}.svg", x, y + 0.5, ALTURA_LOGO):
+        pdf.texto(x, y, 52, 7, nome, 9, "B")
     pdf.line(x + 52, y, x + 52, y + 7)
     pdf.texto(x + 52, y, 22, 7, codigo, 14, "B", "C")
     pdf.line(x + 74, y, x + 74, y + 7)

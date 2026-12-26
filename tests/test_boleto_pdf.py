@@ -1,5 +1,7 @@
 import contextlib
+import logging
 import re
+import warnings
 import zlib
 from datetime import date
 from decimal import Decimal
@@ -8,8 +10,9 @@ import pytest
 
 from brbank import StatusCanonico, Validacao
 from brbank.instrumento import linha_digitavel_do_codigo
-from brbank.modelos import Endereco, Pessoa, Titulo, TituloRegistrado
+from brbank.modelos import Encargos, Endereco, Pessoa, Titulo, TituloRegistrado
 from brbank.pdf import (
+    BANCOS,
     BoletoPdf,
     Carteira,
     ConfigBoleto,
@@ -17,6 +20,8 @@ from brbank.pdf import (
     formatar_nosso_numero,
     gerar_boleto_pdf,
 )
+from brbank.pdf._desenho import Desenho
+from brbank.pdf.boleto import ALTURA_LOGO, LOGOS
 from tests.conftest import CPF_VALIDO
 
 # Boleto da massa de homologacao do BB: R$ 15,00.
@@ -249,3 +254,53 @@ def test_pix_too_long_for_one_line_still_wraps():
     texto = texto_do_pdf(pdf)
     assert f"({pix}) Tj" not in texto
     assert "qrpix.bradesco.com.br" in texto
+
+
+LOGOS_EMBUTIDOS = sorted(LOGOS.glob("*.svg"))
+
+
+def com_carteira(b: BoletoPdf, banco: str) -> BoletoPdf:
+    carteira = Carteira(banco=banco, agencia_codigo="1607 / 3128557", carteira="17")
+    return BoletoPdf(b.titulo, b.registrado, carteira)
+
+
+@pytest.mark.parametrize("arquivo", LOGOS_EMBUTIDOS, ids=lambda p: p.stem)
+def test_logos_embutidos_abrem_e_cabem_no_cabecalho(arquivo, caplog):
+    assert arquivo.stem in BANCOS
+    assert f"| {arquivo.name} |" in (LOGOS / "FONTES.md").read_text()
+    pdf = Desenho()
+    pdf.add_page()
+    # Aviso do fpdf2 sairia no log de quem gera o boleto, a cada boleto.
+    with warnings.catch_warnings(), caplog.at_level(logging.WARNING, "fpdf"):
+        warnings.simplefilter("error")
+        largura = pdf.logo(arquivo, 10, 10, ALTURA_LOGO)
+    assert not caplog.records
+    # O nome do banco ocupava 52 mm antes da caixa do codigo.
+    assert 0 < largura <= 50
+
+
+def test_banco_com_logo_troca_o_nome_pelo_logo():
+    texto = texto_do_pdf(gerar_boleto_pdf([boleto()], ConfigBoleto(comprimir=False)))
+    assert "Banco do Brasil S.A." not in texto
+    assert texto.count("001-9") == 2  # recibo e ficha
+
+
+def test_banco_sem_logo_sai_com_o_nome():
+    b = com_carteira(boleto(), "422")
+    texto = texto_do_pdf(gerar_boleto_pdf([b], ConfigBoleto(comprimir=False)))
+    assert texto.count("Banco Safra S.A.") == 2
+
+
+def test_desconto_por_antecipacao_vai_nas_instrucoes():
+    b = boleto()
+    encargos = Encargos(desconto_percentual=Decimal("2"), desconto_dias_antes=10)
+    titulo = b.titulo.model_copy(update={"encargos": encargos})
+    b = BoletoPdf(titulo, b.registrado, b.carteira)
+    texto = texto_do_pdf(gerar_boleto_pdf([b], ConfigBoleto(comprimir=False)))
+    # Vencimento em 15/12/2026, desconto ate 10 dias antes.
+    assert "At\xe9 05/12/2026, desconto de 2,00%." in texto
+
+
+def test_sem_desconto_nao_ha_linha_de_desconto():
+    texto = texto_do_pdf(gerar_boleto_pdf([boleto()], ConfigBoleto(comprimir=False)))
+    assert "desconto de" not in texto
