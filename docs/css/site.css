@@ -1,0 +1,165 @@
+@import url("https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap");
+
+/* Paleta do site da KMEE: papel, tinta e azul de estrutura; verde so no botao. */
+:root {
+  --papel: #fbfaf6;
+  --papel-2: #f3f1ea;
+  --tinta: #141d26;
+  --tinta-2: #576373;
+  --regua: #d8d2c4;
+  --navy: #11243a;
+  --azul: #2e6885;
+  --azul-escuro: #25536a;
+  --verde: #2e8532;
+  --verde-escuro: #256b28;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: var(--navy);
+  --md-primary-fg-color--light: var(--azul);
+  --md-primary-fg-color--dark: #0b1118;
+  --md-primary-bg-color: #fbfaf6;
+  --md-accent-fg-color: var(--azul-escuro);
+  --md-default-bg-color: var(--papel);
+  --md-default-fg-color: var(--tinta);
+  --md-default-fg-color--light: var(--tinta-2);
+  --md-typeset-a-color: var(--azul);
+  --md-code-bg-color: var(--papel-2);
+  --md-footer-bg-color: #0b1118;
+  --md-footer-bg-color--dark: #0b1118;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 211;
+  --md-primary-fg-color: #0b1118;
+  --md-primary-bg-color: #fbfaf6;
+  --md-accent-fg-color: #8fc3dd;
+  --md-typeset-a-color: #8fc3dd;
+  --md-footer-bg-color: #0b1118;
+  --md-footer-bg-color--dark: #0b1118;
+  --papel-2: #18222d;
+  --regua: #33414f;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-header__title {
+  font-family: Ubuntu, "Open Sans", sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.md-typeset h1 {
+  color: var(--md-default-fg-color);
+  font-weight: 700;
+}
+
+.md-typeset h2 {
+  font-weight: 700;
+}
+
+.md-typeset .md-button {
+  border-width: 1px;
+  border-radius: 4px;
+}
+
+.md-typeset .md-button--primary {
+  background-color: var(--verde);
+  border-color: var(--verde);
+  color: #fff;
+}
+
+.md-typeset .md-button:hover,
+.md-typeset .md-button:focus {
+  background-color: var(--verde-escuro);
+  border-color: var(--verde-escuro);
+  color: #fff;
+}
+
+/* Capa: texto de um lado, codigo do outro. */
+.capa {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  gap: 2.4rem;
+  align-items: center;
+  padding: 1.6rem 0 2rem;
+  border-bottom: 1px solid var(--regua);
+}
+
+.capa h1 {
+  font-size: 2.1rem;
+  line-height: 1.1;
+  margin: 0 0 1rem;
+}
+
+.capa .headerlink {
+  display: none;
+}
+
+.capa-texto > p {
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.capa-codigo pre > code {
+  border: 1px solid var(--regua);
+  font-size: 0.72rem;
+}
+
+/* Indice de guias: lista com regua, em duas colunas. */
+.md-typeset .indice > ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2.4rem;
+  margin: 0;
+}
+
+.md-typeset .indice > ul > li {
+  list-style: none;
+  margin: 0;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--regua);
+}
+
+.md-typeset .indice > ul > li p {
+  margin: 0;
+}
+
+.md-typeset .indice > ul > li p + p {
+  color: var(--md-default-fg-color--light);
+}
+
+/* Tabelas: a primeira coluna nao quebra e o "sim" salta aos olhos. */
+.md-typeset table:not([class]) {
+  font-size: 0.68rem;
+  border-color: var(--regua);
+}
+
+.md-typeset table:not([class]) th {
+  min-width: 0;
+  background-color: var(--papel-2);
+}
+
+.md-typeset table:not([class]) th,
+.md-typeset table:not([class]) td {
+  padding: 0.55em 0.75em;
+}
+
+.md-typeset table:not([class]) td:first-child {
+  white-space: nowrap;
+}
+
+@media (max-width: 60em) {
+  .capa,
+  .md-typeset .indice > ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .capa h1 {
+    font-size: 1.7rem;
+  }
+
+  .md-typeset table:not([class]) td:first-child {
+    white-space: normal;
+  }
+}

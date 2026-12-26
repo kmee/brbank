@@ -161,7 +161,7 @@ class _DetalheLiquidacao(_Modelo):
     adapter nunca o calcula (a tarifa nao e `valor - valor_pago`). None quer
     dizer "o banco nao informou", nunca zero. Os campos de liquidacao so vem
     com o titulo LIQUIDADO, e `motivo_baixa` so com ele BAIXADO. O que cada
-    banco preenche esta na tabela do README.
+    banco preenche esta em docs/cobranca.md.
     """
 
     canal_liquidacao: CanalLiquidacao | None = None

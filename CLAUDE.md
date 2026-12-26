@@ -7,6 +7,8 @@ uv sync                          # instala (inclui o entry point brbank.adapters
 uv run pytest                    # testes (sem rede: httpx.MockTransport)
 uv run pytest --cov=brbank       # cobertura (meta 80% no core)
 uv run ruff check .              # lint
+uv run python docs/_tabelas.py   # regrava as tabelas de bancos do README e do site
+uv run --group docs zensical serve   # o site (kmee.github.io/brbank) em localhost:8000
 ```
 
 ## Layout
@@ -19,6 +21,16 @@ uv run ruff check .              # lint
   `AdapterPagamento`) em `"brbank.adapters_pagamento"`.
 - `tests/test_contrato.py`: suite comum registrar -> consultar -> baixar; adapter
   novo entra em `FABRICAS` com um servidor falso.
+
+## Documentacao
+
+- `README.md` e a porta de entrada (GitHub e PyPI: links absolutos). O detalhe fica no site, em
+  `docs/*.md`, publicado por `.github/workflows/docs.yml` a cada push no `main`.
+- README e paginas do site em portugues com acento. As notas `docs/<banco>-duvidas.md` seguem como
+  estao e nao entram no site.
+- As tabelas entre `<!-- tabela:... -->` e `<!-- fim:... -->` saem do codigo: nunca editar a mao.
+  `tests/test_documentacao.py` reprova tabela velha.
+- PR que muda comportamento atualiza a pagina correspondente em `docs/`.
 
 ## Regras
 

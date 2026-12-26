@@ -36,6 +36,7 @@ pdf = ["fpdf2>=2.7.8", "qrcode>=7"]
 
 [project.urls]
 Homepage = "https://github.com/kmee/brbank"
+Documentation = "https://kmee.github.io/brbank/"
 Issues = "https://github.com/kmee/brbank/issues"
 Changelog = "https://github.com/kmee/brbank/blob/main/CHANGELOG.md"
 
@@ -81,6 +82,12 @@ dev = [
     "ruff>=0.6",
     "fpdf2>=2.7.8",
     "qrcode>=7",
+]
+# Site em kmee.github.io/brbank. O Zensical e o sucessor do Material for MkDocs e le
+# o mesmo mkdocs.yml.
+docs = [
+    "zensical>=0.1.8,<0.2; python_version >= '3.11'",
+    "mkdocstrings-python>=2; python_version >= '3.11'",
 ]
 
 [tool.hatch.build.targets.wheel]

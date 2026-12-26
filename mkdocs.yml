@@ -1,0 +1,106 @@
+site_name: brbank
+site_url: https://kmee.github.io/brbank/
+site_description: Boleto, Pix, pagamento, extrato e DDA dos bancos brasileiros pela mesma interface, em Python assíncrono.
+site_author: KMEE
+repo_url: https://github.com/kmee/brbank
+repo_name: kmee/brbank
+copyright: Licença MIT. Feito pela <a href="https://kmee.com.br">KMEE</a>.
+
+theme:
+  name: material
+  language: pt-BR
+  font:
+    text: Open Sans
+    code: JetBrains Mono
+  icon:
+    logo: material/bank-outline
+    repo: fontawesome/brands/github
+  favicon: css/favicon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Usar tema escuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Usar tema claro
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+    - toc.follow
+
+extra_css:
+  - css/site.css
+
+nav:
+  - Início: index.md
+  - Primeiros passos: comecar.md
+  - Bancos: bancos.md
+  - Guias:
+      - Cobrança: cobranca.md
+      - Pix: pix.md
+      - Pagamento: pagamento.md
+      - Extrato e DDA: extrato-dda.md
+      - Boleto em PDF: pdf.md
+      - Erros e segurança: erros-seguranca.md
+  - Referência da API: api.md
+  - Novo banco: novo-banco.md
+  - Changelog: changelog.md
+
+# Notas de integração: ficam no repositório, com link nas tabelas de bancos.
+exclude_docs: |
+  *-duvidas.md
+  bb-homologacao.md
+  simulador.md
+  _tabelas.py
+  __pycache__/
+
+plugins:
+  - search:
+      lang: pt
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: sphinx
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_signature_annotations: true
+            separate_signature: true
+            heading_level: 3
+            members_order: source
+            show_if_no_docstring: true
+            show_labels: false
+            show_bases: false
+            filters: ["!^_", "!^model_config$"]
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path: [.]
+      check_paths: true
+  - toc:
+      permalink: true
+
+validation:
+  links:
+    anchors: warn
