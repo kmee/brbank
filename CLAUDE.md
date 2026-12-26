@@ -29,5 +29,7 @@ uv run ruff check .              # lint
   portugues sem acento. Excecoes so o que ja e API publica (`BankAdapter`, `parse_webhook`,
   `aclose`) e os termos de protocolo (campos OAuth2, nomes da API do banco). Nome publico ja
   publicado no PyPI nao muda sem apelido e aviso de depreciacao.
+- PR que muda o que a biblioteca faz entra no `CHANGELOG.md`, em "Não lançado". O PR `[REL]` passa
+  esses itens para a versao nova, e o texto dela e o do release no GitHub.
 - Texto sem travessao nem caractere tipografico (so teclado QWERTY). Commits:
   `[ADD]`/`[FIX]` em portugues, sem Co-Authored-By, trailer `Assisted-by: Claude`.
