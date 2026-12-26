@@ -15,6 +15,8 @@ class InterFalso:
         self.tokens_emitidos = 0
         self.ultimo_cabecalho: dict[str, str] = {}
         self.ultimo_corpo: dict = {}
+        # Respostas da edicao, na ordem: a do PATCH e as das consultas seguintes.
+        self.edicao = ["SUCESSO"]
 
     def cliente(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.MockTransport(self.tratar))
@@ -24,6 +26,9 @@ class InterFalso:
         cobranca["situacao"] = "PAGO"
         cobranca["valorTotalRecebido"] = cobranca["valorNominal"]
         cobranca["dataSituacao"] = "2026-11-10"
+
+    def _proxima_edicao(self) -> str:
+        return self.edicao.pop(0) if len(self.edicao) > 1 else self.edicao[0]
 
     def tratar(self, request: httpx.Request) -> httpx.Response:
         caminho = request.url.path
@@ -46,13 +51,21 @@ class InterFalso:
                 "situacao": "A_RECEBER",
                 "seuNumero": self.ultimo_corpo["seuNumero"],
                 "valorNominal": self.ultimo_corpo["valorNominal"],
+                "dataVencimento": self.ultimo_corpo["dataVencimento"],
             }
             return httpx.Response(200, json={"codigoSolicitacao": id_banco})
+        if caminho.startswith("/cobranca/v3/cobrancas/edicao/"):
+            return httpx.Response(200, json={"status": self._proxima_edicao()})
         partes = caminho.split("/")
         id_banco = partes[4] if len(partes) > 4 else ""
         if id_banco not in self.cobrancas:
             return httpx.Response(404, json={"title": "nao encontrado"})
         cobranca = self.cobrancas[id_banco]
+        if request.method == "PATCH":
+            status = self._proxima_edicao()
+            if status == "SUCESSO":
+                cobranca.update(self.ultimo_corpo)
+            return httpx.Response(200, json={"status": status, "codigoEdicao": "ed-1"})
         if caminho.endswith("/cancelar"):
             cobranca["situacao"] = "CANCELADO"
             return httpx.Response(204)

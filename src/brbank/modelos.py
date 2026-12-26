@@ -192,6 +192,9 @@ class TituloRegistrado(_DetalheLiquidacao):
     txid: str | None = None
     valor_pago: Valor | None = None
     data_pagamento: date | None = None
+    # Vencimento que esta no banco, quando a resposta o traz: muda se alguem editar o
+    # titulo fora do sistema (site ou app do banco).
+    vencimento: date | None = None
     # Ja mascarada: a biblioteca nunca guarda PII em claro.
     resposta_bruta: Annotated[
         dict[str, Any], BeforeValidator(_mascarar_bruta), Field(repr=False)

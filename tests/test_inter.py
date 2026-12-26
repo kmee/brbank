@@ -6,7 +6,6 @@ import pytest
 
 from brbank import (
     CanalLiquidacao,
-    Capacidade,
     Encargos,
     Indisponivel,
     Instrucao,
@@ -156,17 +155,75 @@ async def test_status_desconhecido_nao_vira_pago(adapter, falso):
         await adapter.consultar_titulo(r.id_banco)
 
 
-async def test_instrucao_nao_suportada(adapter):
-    assert not adapter.suporta(Capacidade.ALTERACAO)
+def _prorrogar(quando=date(2027, 1, 10)):
+    return Instrucao(
+        chave_idempotencia="i1",
+        tipo=TipoInstrucao.PRORROGACAO,
+        nova_data_vencimento=quando,
+    )
+
+
+async def test_consulta_traz_o_vencimento_do_banco(adapter, falso):
+    r = await adapter.registrar_titulo(fazer_titulo())
+    # Alguem editou a cobranca no site do banco.
+    falso.cobrancas[r.id_banco]["dataVencimento"] = "2027-01-15"
+    consultado = await adapter.consultar_titulo(r.id_banco)
+    assert consultado.vencimento == date(2027, 1, 15)
+
+
+async def test_prorrogacao_edita_a_cobranca(adapter, falso, dormidas):
+    r = await adapter.registrar_titulo(fazer_titulo())
+    editado = await adapter.enviar_instrucao(r.id_banco, _prorrogar())
+    assert falso.ultimo_corpo == {"dataVencimento": "2027-01-10"}
+    assert editado.vencimento == date(2027, 1, 10)
+    assert editado.status is StatusCanonico.REGISTRADO
+    consultado = await adapter.consultar_titulo(r.id_banco)
+    assert consultado.vencimento == date(2027, 1, 10)
+
+
+async def test_prorrogacao_acompanha_a_edicao(adapter, falso):
+    r = await adapter.registrar_titulo(fazer_titulo())
+    falso.edicao = ["PROCESSANDO", "PROCESSANDO", "SUCESSO"]
+    editado = await adapter.enviar_instrucao(r.id_banco, _prorrogar())
+    assert editado.vencimento == date(2027, 1, 10)
+
+
+async def test_prorrogacao_ainda_processando_nao_afirma_o_vencimento(adapter, falso):
+    r = await adapter.registrar_titulo(fazer_titulo())
+    falso.edicao = ["PROCESSANDO"]
+    editado = await adapter.enviar_instrucao(r.id_banco, _prorrogar())
+    assert editado.status is StatusCanonico.REGISTRADO
+    assert editado.vencimento is None
+
+
+@pytest.mark.parametrize("respostas", [["FALHA"], ["PROCESSANDO", "FALHA"]])
+async def test_prorrogacao_recusada_pelo_banco(adapter, falso, respostas):
+    r = await adapter.registrar_titulo(fazer_titulo())
+    falso.edicao = respostas
+    with pytest.raises(Validacao):
+        await adapter.enviar_instrucao(r.id_banco, _prorrogar())
+
+
+async def test_prorrogacao_sem_data_nao_chama_a_rede(adapter, falso):
+    with pytest.raises(Validacao):
+        await adapter.enviar_instrucao("x", _prorrogar(None))
+    assert falso.chamadas == []
+
+
+async def test_instrucao_de_baixa_cancela(adapter, falso):
+    r = await adapter.registrar_titulo(fazer_titulo())
+    baixado = await adapter.enviar_instrucao(
+        r.id_banco, Instrucao(chave_idempotencia="i2", tipo=TipoInstrucao.BAIXA)
+    )
+    assert baixado.status is StatusCanonico.BAIXADO
+
+
+async def test_instrucao_nao_suportada(adapter, falso):
     with pytest.raises(NaoSuportado):
         await adapter.enviar_instrucao(
-            "x",
-            Instrucao(
-                chave_idempotencia="i1",
-                tipo=TipoInstrucao.PRORROGACAO,
-                nova_data_vencimento=date(2027, 1, 10),
-            ),
+            "x", Instrucao(chave_idempotencia="i1", tipo=TipoInstrucao.PROTESTO)
         )
+    assert falso.chamadas == []
 
 
 async def test_5xx_e_retentado_ate_esgotar(falso, dormir, dormidas):

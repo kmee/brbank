@@ -23,7 +23,7 @@ from brbank._compat import datetime_iso
 from brbank.adapter import BankAdapter
 from brbank.auth import OAuth2ClientCredentials
 from brbank.capacidades import Capacidade
-from brbank.erros import NaoSuportado, Validacao
+from brbank.erros import ErroBrbank, NaoSuportado, Validacao
 from brbank.mascara import mascarar
 from brbank.modelos import (
     CanalLiquidacao,
@@ -42,10 +42,15 @@ URL_PRODUCAO = "https://cdpj.partners.bancointer.com.br"
 URL_SANDBOX = "https://cdpj-sandbox.partners.uatinter.co"
 VALOR_MINIMO = Decimal("2.50")
 DIAS_AGENDA_PADRAO = 60
+# A edicao e assincrona (o banco fala em ate 30 minutos): consulta poucas vezes, para
+# pegar a recusa imediata, e devolve o titulo como pedido aceito.
+CONSULTAS_EDICAO = 3
+INTERVALO_EDICAO = 2.0
 
 ESCOPOS = {
     "cobranca_add": "boleto-cobranca.write",
     "cobranca_cancel": "boleto-cobranca.write",
+    "cobranca_edit": "boleto-cobranca.write",
     "cobranca_get": "boleto-cobranca.read",
 }
 
@@ -117,6 +122,13 @@ def _dinheiro(valor: Any) -> Decimal | None:
     return None if valor is None else Decimal(str(valor))
 
 
+def _data(valor: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(valor)[:10]) if valor else None
+    except ValueError:
+        return None
+
+
 def _pessoa(pessoa: Pessoa, *, papel: str, com_email: bool = False) -> dict:
     endereco = pessoa.endereco
     if endereco is None:
@@ -145,13 +157,17 @@ class InterAdapter(BankAdapter):
     capacidades: ClassVar[Capacidade] = (
         Capacidade.HIBRIDO
         | Capacidade.SO_HIBRIDO
+        | Capacidade.ALTERACAO
         | Capacidade.BAIXA
         | Capacidade.PDF
         | Capacidade.WEBHOOK
         | Capacidade.EMISSAO_ASSINCRONA
+        | Capacidade.INSTRUCAO_ASSINCRONA
     )
     tabela_status: ClassVar[TabelaStatus] = TABELA_STATUS
-    instrucoes: ClassVar[frozenset[TipoInstrucao]] = frozenset()
+    instrucoes: ClassVar[frozenset[TipoInstrucao]] = frozenset(
+        {TipoInstrucao.PRORROGACAO, TipoInstrucao.BAIXA}
+    )
 
     def __init__(
         self,
@@ -162,6 +178,7 @@ class InterAdapter(BankAdapter):
         dormir: Callable[[float], Awaitable[Any]] = asyncio.sleep,
     ) -> None:
         self._config = config
+        self._dormir = dormir
         ssl_context = None
         if client is None and config.certificado_pem:
             ssl_context = contexto_tls(config.certificado_pem, config.chave_pem)
@@ -307,6 +324,7 @@ class InterAdapter(BankAdapter):
                 if liquidado and data_situacao
                 else None
             ),
+            vencimento=_data(cobranca.get("dataVencimento")),
             resposta_bruta=dados,
             **_detalhe(
                 status,
@@ -318,8 +336,65 @@ class InterAdapter(BankAdapter):
     async def enviar_instrucao(
         self, id_banco: str, instrucao: Instrucao
     ) -> TituloRegistrado:
+        """Prorroga (`Editar cobranca`, PATCH) ou baixa.
+
+        A edicao aceita vencimento e valor nominal; aqui so o vencimento, que e o que
+        `PRORROGACAO` pede. A linha digitavel nao muda: vale a data do registro.
+        """
         self.exigir(Capacidade.ALTERACAO)
-        raise NaoSuportado("inter: instrucoes ainda nao implementadas")
+        tipo = instrucao.tipo
+        if tipo is TipoInstrucao.BAIXA:
+            return await self.baixar_titulo(id_banco)
+        if tipo is not TipoInstrucao.PRORROGACAO:
+            raise NaoSuportado(f"inter: instrucao {tipo.value} nao existe na API")
+        nova = instrucao.nova_data_vencimento
+        if nova is None:
+            raise Validacao("prorrogacao exige nova_data_vencimento")
+        resp = await self._transporte.requisitar(
+            "PATCH",
+            f"cobranca/v3/cobrancas/{id_banco}",
+            operacao="instrucao",
+            escopo="cobranca_edit",
+            json={"dataVencimento": nova.isoformat()},
+            cabecalhos=self._cabecalhos(),
+        )
+        dados = self._json(resp)
+        concluida = await self._acompanhar_edicao(dados, resp.status_code)
+        return TituloRegistrado(
+            banco=self.banco,
+            id_banco=id_banco,
+            status=StatusCanonico.REGISTRADO,
+            vencimento=nova if concluida else None,
+            resposta_bruta=dados,
+        )
+
+    async def _acompanhar_edicao(self, dados: dict[str, Any], status_http: int) -> bool:
+        """True se o banco ja aplicou a edicao, False se segue processando."""
+        codigo = dados.get("codigoEdicao")
+        situacao = dados.get("status")
+        for _tentativa in range(CONSULTAS_EDICAO):
+            if situacao != "PROCESSANDO" or not codigo:
+                break
+            await self._dormir(INTERVALO_EDICAO)
+            try:
+                resp = await self._transporte.requisitar(
+                    "GET",
+                    f"cobranca/v3/cobrancas/edicao/{codigo}",
+                    operacao="consultar_edicao",
+                    escopo="cobranca_get",
+                    cabecalhos=self._cabecalhos(),
+                )
+            except ErroBrbank:
+                # O pedido ja foi aceito: falha ao acompanhar nao o desfaz.
+                return False
+            situacao = self._json(resp).get("status")
+        if situacao == "FALHA":
+            raise Validacao(
+                "o Inter recusou a edicao da cobranca",
+                status_http=status_http,
+                resposta_bruta=dados,
+            )
+        return situacao == "SUCESSO"
 
     async def baixar_titulo(
         self, id_banco: str, motivo: str = "APEDIDODOCLIENTE"

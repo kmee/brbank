@@ -25,7 +25,7 @@ do banco e no swagger publicado. O detalhe e as duvidas de cada banco estao em
 | Banco | Adapter (entry point) | Produto | Capacidades declaradas | Fonte do contrato |
 | --- | --- | --- | --- | --- |
 | Asaas (gateway) | `asaas` | API v3: boleto, Pix e fatura hospedada, chave de API | hibrido, alteracao, baixa, PDF, webhook, Pix cob e cobv | oficial (OpenAPI) |
-| Inter (077) | `inter` | Cobranca v3, boleto hibrido | hibrido, so hibrido, baixa, PDF, webhook | Odoo |
+| Inter (077) | `inter` | Cobranca v3, boleto hibrido | hibrido, so hibrido, alteracao, baixa, PDF, webhook | Odoo e OpenAPI oficial |
 | PinBank | `pinbank` | Boleto, envelope AES-CBC | baixa | Odoo |
 | Banco do Brasil (001) | `bb` | Cobranca v2 | alteracao, baixa, protesto no registro | homologacao |
 | Banrisul (041) | `banrisul` | Cobranca v1, boleto hibrido | hibrido, alteracao, baixa, PDF | oficial |
@@ -52,8 +52,8 @@ banco, e a suite de contrato confere as duas pontas. Quando o produto muda o que
 metodo de classe `instrucoes_da_config(ajustes)` responde pelas configuracoes publicas da conta,
 sem segredo (o Bradesco com `hibrido` nao protesta nem negativa). Hoje: prorrogacao, abatimento e baixa em
 Asaas, Banrisul, BB, BTG, Caixa e Sicredi; mais protesto em Itau e BB (com `dias_protesto`),
-Santander e Sicoob; Bradesco tambem negativa (protesto e negativacao so sem QR Code); C6 so
-prorroga e baixa; Safrapay prorroga e baixa o boleto e so baixa o Pix; Unicred so baixa; Inter, PinBank, Safra e o Pix nenhuma.
+Santander e Sicoob; Bradesco tambem negativa (protesto e negativacao so sem QR Code); C6 e Inter so
+prorrogam e baixam; Safrapay prorroga e baixa o boleto e so baixa o Pix; Unicred so baixa; PinBank, Safra e o Pix nenhuma.
 
 Protesto automatico no registro: `Encargos.protesto_dias` (dias depois do vencimento, minimo 1;
 `None` = sem protesto) vai no registro do adapter que declara `Capacidade.PROTESTO_NO_REGISTRO`.
