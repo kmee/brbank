@@ -15,11 +15,13 @@ Fonte: OpenAPI oficial da Cobranca v3, em developers.inter.co, lida em 26/12/202
 
 - Vencimento trocado no site do banco: a consulta passa a trazer a data nova em
   `dataVencimento`, e a linha digitavel continua a mesma.
+- Prorrogacao pela API (`PATCH`): 200 na edicao, `SUCESSO` na primeira consulta, 2 s
+  depois, e a consulta da cobranca ja com a data nova.
 
 ## Em aberto
 
-- `PATCH` pela API ainda sem prova em producao: so servidor falso.
 - O valor editado no site do banco tambem volta na consulta (`valorNominal`), e
   `TituloRegistrado` nao o expoe.
-- `MARCADO_RECEBIDO` (o cedente marca no site que recebeu por fora) e traduzido como
-  `LIQUIDADO`, igual a um boleto pago: quem integra nao distingue os dois.
+- `MARCADO_RECEBIDO` (o cedente marca no site que recebeu por fora) sai como `LIQUIDADO` com
+  `canal_liquidacao` `FORA_DO_BANCO`. Falta ver no banco real o que vem em
+  `valorTotalRecebido` e em `origemRecebimento`.

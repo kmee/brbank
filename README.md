@@ -85,11 +85,13 @@ e um entry point em `brbank.adapters`.
 
 `TituloRegistrado` e `EventoCanonico` trazem, desde a 0.0.14, o detalhe para conciliar sem
 adivinhar: `canal_liquidacao` (`CanalLiquidacao`: `PIX`, `CODIGO_BARRAS`, `CARTORIO`,
-`DEBITO_CONTA`, `OUTRO`), `data_credito`, `valor_tarifa`, `valor_juros_multa`, `valor_desconto`,
+`DEBITO_CONTA`, `FORA_DO_BANCO`, `OUTRO`), `data_credito`, `valor_tarifa`, `valor_juros_multa`, `valor_desconto`,
 `valor_abatimento` e `motivo_baixa` (`MotivoBaixa`: `SOLICITACAO`, `DECURSO_PRAZO`, `PROTESTO`,
 `DUPLICIDADE`, `JUDICIAL`, `OUTRO`). Todos sao opcionais e `None` quer dizer "o banco nao
 informou", nunca zero. O adapter so preenche o que a resposta do banco traz, com fonte oficial;
-nada e calculado (a tarifa nunca e `valor - valor_pago`, o creditado nunca vira tarifa). Os campos
+nada e calculado (a tarifa nunca e `valor - valor_pago`, o creditado nunca vira tarifa).
+`FORA_DO_BANCO` quer dizer que o beneficiario marcou o titulo como recebido (hoje, so o Inter): o
+titulo esta quitado, mas nenhum valor entrou na conta. Os campos
 de liquidacao so vem com o titulo `LIQUIDADO` e o motivo so com ele `BAIXADO`. Codigo do banco
 fora da tabela vira `OUTRO`; campo ausente fica `None`. `valor_juros_multa` soma juros e multa so
 quando o banco os separa em dois campos oficiais.
