@@ -127,8 +127,8 @@ erros são os mesmos.
 - **Boleto em PDF:** recibo e ficha de compensação para banco cuja API não entrega o arquivo.
 - **Funções sem rede:** linha digitável, código de barras, vencimento e leitura do Pix copia e cola.
 
-Dinheiro é sempre `Decimal`. Status que a biblioteca não conhece vira erro, nunca "pago". O webhook
-avisa que algo mudou, e quem confirma o pagamento é a consulta ao banco.
+Dinheiro é sempre `Decimal`. Na consulta da cobrança, status que a biblioteca não conhece vira erro,
+nunca "pago". O webhook avisa que algo mudou, e quem confirma o pagamento é a consulta ao banco.
 
 ## Desenvolvimento
 

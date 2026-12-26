@@ -63,6 +63,9 @@ for linha in enviado.pagamentos:
 
 Um lote tem um só tipo de pagamento. O aceite e o estado vêm por linha.
 
+No Inter e no Sicredi quem define a conta debitada é a configuração do adapter, e `conta_debito` não é
+comparada com ela. Com mais de uma conta, crie um adapter por conta.
+
 ## Se a resposta não chegar
 
 Um timeout não diz se o banco recebeu o pedido. O número reservado antes do envio existe para esse
@@ -72,8 +75,9 @@ Nos bancos de lote local, a linha sem resposta volta `INDETERMINADO`: pode ter s
 seguintes não saem e voltam `RECUSADO` com o motivo `NAO_ENVIADO`. Confira a linha indeterminada pela
 consulta, pelo extrato ou pelo webhook antes de tentar de novo.
 
-As chamadas que movem dinheiro e não têm chave de idempotência no banco saem sem nova tentativa
-automática.
+No Inter, no Sicoob e no Sicredi, uma resposta que chega ilegível ou com HTTP 408 ou 409 hoje também
+aparece como `RECUSADO`, mesmo que o banco tenha pago. Se `motivos` não trouxer uma recusa clara do
+banco, confira do mesmo jeito antes de reenviar.
 
 ## Do banco ou local
 

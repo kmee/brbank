@@ -86,7 +86,7 @@ antes de ligar um banco em produção, rode o seu ciclo na homologação dele.
 
 - [**Pagamento**](pagamento.md)
 
-    Boleto, guia, Pix e transferência, com o cuidado de não pagar duas vezes.
+    Boleto, guia, Pix e transferência, em lote do banco ou linha a linha.
 
 - [**Extrato e DDA**](extrato-dda.md)
 
@@ -102,7 +102,7 @@ antes de ligar um banco em produção, rode o seu ciclo na homologação dele.
 
 </div>
 
-## Três garantias
+## Três regras do código
 
 **Status desconhecido nunca vira "pago".** Um código fora da tabela do adapter levanta erro na
 consulta, em vez de liquidar o título por suposição.

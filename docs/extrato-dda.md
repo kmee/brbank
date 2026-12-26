@@ -24,6 +24,10 @@ while True:
 O valor do lançamento é sempre positivo e o sentido vem em `sinal`; `valor_assinado` já junta os dois.
 Os saldos ficam em `pagina.saldos`, separados dos lançamentos.
 
+`id_lancamento` serve para não importar o mesmo lançamento duas vezes, mas dois lançamentos iguais no
+mesmo dia (duas tarifas, dois Pix do mesmo valor) podem receber o mesmo. Compare também `id_transacao`
+quando o banco o informa.
+
 Os limites de período de cada banco estão em [Bancos](bancos.md#extrato). Passar do limite levanta
 `Validacao` antes da chamada.
 
