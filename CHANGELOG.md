@@ -6,16 +6,21 @@ uma versão `0.0.x` pode mudar comportamento, e a mudança vem descrita aqui.
 
 ## [Não lançado]
 
+## [0.0.27] - 2026-12-26
+
 ### Adicionado
 - `CanalLiquidacao.FORA_DO_BANCO`: o título foi marcado como recebido pelo beneficiário, sem
-  dinheiro no banco. Hoje só o Inter informa ("Marcar como recebido" no site).
+  dinheiro no banco. Hoje só o Inter informa ("Marcar como recebido" no site) (#50).
 
 ### Alterado
 - Inter: a cobrança `MARCADO_RECEBIDO` continua `LIQUIDADO`, agora com
-  `canal_liquidacao = FORA_DO_BANCO`. Antes vinha igual a um boleto pago.
+  `canal_liquidacao = FORA_DO_BANCO`. Antes vinha igual a um boleto pago (#50).
 
 ### Conferido no banco real
 - Prorrogação do vencimento do Inter pela API.
+
+### Não conferido no banco real
+- Cobrança do Inter marcada como recebida.
 
 ## [0.0.26] - 2026-12-26
 
@@ -191,7 +196,8 @@ Primeira versão no PyPI.
 - Boleto de Inter, PinBank, Sicoob, Banco do Brasil e Sicredi.
 - Pix genérico do BACEN, com um perfil por banco.
 
-[Não lançado]: https://github.com/kmee/brbank/compare/v0.0.26...HEAD
+[Não lançado]: https://github.com/kmee/brbank/compare/v0.0.27...HEAD
+[0.0.27]: https://github.com/kmee/brbank/compare/v0.0.26...v0.0.27
 [0.0.26]: https://github.com/kmee/brbank/compare/v0.0.25...v0.0.26
 [0.0.25]: https://github.com/kmee/brbank/compare/v0.0.24...v0.0.25
 [0.0.24]: https://github.com/kmee/brbank/compare/v0.0.23...v0.0.24
