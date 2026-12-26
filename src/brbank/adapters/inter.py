@@ -86,8 +86,12 @@ MOTIVOS_BAIXA = {
 }
 
 
-def _detalhe(status: StatusCanonico, origem: Any, motivo: Any) -> dict[str, Any]:
+def _detalhe(
+    status: StatusCanonico, situacao: Any, origem: Any, motivo: Any
+) -> dict[str, Any]:
     """Canal da liquidacao e motivo da baixa, so com o que o Inter informa."""
+    if str(situacao).upper() == "MARCADO_RECEBIDO":
+        return {"canal_liquidacao": CanalLiquidacao.FORA_DO_BANCO}
     if status is StatusCanonico.LIQUIDADO and origem:
         canal = CANAIS_LIQUIDACAO.get(str(origem).upper(), CanalLiquidacao.OUTRO)
         return {"canal_liquidacao": canal}
@@ -328,6 +332,7 @@ class InterAdapter(BankAdapter):
             resposta_bruta=dados,
             **_detalhe(
                 status,
+                cobranca.get("situacao"),
                 cobranca.get("origemRecebimento"),
                 cobranca.get("motivoCancelamento"),
             ),
@@ -461,6 +466,7 @@ class InterAdapter(BankAdapter):
                     resposta_bruta=mascarar(item),
                     **_detalhe(
                         tipo,
+                        item.get("situacao"),
                         item.get("origemRecebimento"),
                         item.get("motivoCancelamento"),
                     ),

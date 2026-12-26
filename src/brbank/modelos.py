@@ -135,6 +135,9 @@ class CanalLiquidacao(StrEnum):
     CODIGO_BARRAS = "CODIGO_BARRAS"
     CARTORIO = "CARTORIO"
     DEBITO_CONTA = "DEBITO_CONTA"
+    # O beneficiario marcou o titulo como recebido por fora: nenhum valor passou pelo
+    # banco, e a baixa nao entra na conta dele.
+    FORA_DO_BANCO = "FORA_DO_BANCO"
     # O banco informou um canal fora dos anteriores.
     OUTRO = "OUTRO"
 

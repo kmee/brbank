@@ -6,6 +6,17 @@ uma versão `0.0.x` pode mudar comportamento, e a mudança vem descrita aqui.
 
 ## [Não lançado]
 
+### Adicionado
+- `CanalLiquidacao.FORA_DO_BANCO`: o título foi marcado como recebido pelo beneficiário, sem
+  dinheiro no banco. Hoje só o Inter informa ("Marcar como recebido" no site).
+
+### Alterado
+- Inter: a cobrança `MARCADO_RECEBIDO` continua `LIQUIDADO`, agora com
+  `canal_liquidacao = FORA_DO_BANCO`. Antes vinha igual a um boleto pago.
+
+### Conferido no banco real
+- Prorrogação do vencimento do Inter pela API.
+
 ## [0.0.26] - 2026-12-26
 
 ### Adicionado

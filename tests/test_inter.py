@@ -106,6 +106,23 @@ async def test_consulta_paga_traz_o_canal(adapter, falso, origem, canal):
     assert c.valor_juros_multa is None
 
 
+async def test_marcada_como_recebida_nao_passou_pelo_banco(adapter, falso):
+    r = await adapter.registrar_titulo(fazer_titulo())
+    falso.marcar_recebido(r.id_banco)
+    c = await adapter.consultar_titulo(r.id_banco)
+    assert c.status is StatusCanonico.LIQUIDADO
+    assert c.canal_liquidacao is CanalLiquidacao.FORA_DO_BANCO
+
+
+def test_webhook_marcada_como_recebida():
+    adapter = InterAdapter(InterConfig(conta="c", client_id="i", client_secret="s"))
+    (evento,) = adapter.parse_webhook(
+        {"codigoSolicitacao": "a", "situacao": "MARCADO_RECEBIDO"}
+    )
+    assert evento.tipo is StatusCanonico.LIQUIDADO
+    assert evento.canal_liquidacao is CanalLiquidacao.FORA_DO_BANCO
+
+
 @pytest.mark.parametrize(
     ("motivo", "esperado"),
     [

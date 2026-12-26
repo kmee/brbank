@@ -27,6 +27,11 @@ class InterFalso:
         cobranca["valorTotalRecebido"] = cobranca["valorNominal"]
         cobranca["dataSituacao"] = "2026-11-10"
 
+    def marcar_recebido(self, id_banco: str) -> None:
+        """O beneficiario usa "Marcar como recebido" no site: sem origem."""
+        self.liquidar(id_banco)
+        self.cobrancas[id_banco]["situacao"] = "MARCADO_RECEBIDO"
+
     def _proxima_edicao(self) -> str:
         return self.edicao.pop(0) if len(self.edicao) > 1 else self.edicao[0]
 
