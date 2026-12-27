@@ -1,8 +1,8 @@
 # Banco Inter Banking v2 (saldo e extrato): duvidas
 
 `InterExtratoAdapter` (`brbank.adapters.inter_extrato`, entry point `inter` em
-`brbank.adapters_extrato`). `validado_sandbox = False`: so servidor falso. O sandbox
-exige integracao cadastrada e certificado.
+`brbank.adapters_extrato`). `validado_sandbox = False`: o sandbox exige integracao cadastrada
+e certificado, e nao foi usado. Extrato e saldo foram lidos na producao em 27/12/2026.
 
 ## Fontes
 
@@ -30,13 +30,26 @@ Bloqueios (`bloqueadoCheque`, `bloqueadoJudicialmente`, `bloqueadoAdministrativo
 e `disponivel`. `dataReferencia` (dia nao util, exemplo `01/01/2024`) substitui a data
 pedida.
 
+## Conferido na producao (27/12/2026)
+
+- O escopo `extrato.read` e as duas rotas respondem como no OpenAPI. Os lancamentos vieram com
+  `idTransacao`.
+- `valor` vem como texto e com escrita variavel na mesma resposta: `10.0` e `10.00`.
+  Por isso o id do lancamento usa o valor lido, com dois decimais.
+- `dataInclusao` traz data e hora. Existe um campo `dataEfetivacao`, fora do OpenAPI lido.
+- A mesma linha teve o mesmo id em consultas de 5 e de 60 dias.
+- Saldo de sabado, domingo e feriado: `dataReferencia` e o ultimo dia util, mas `disponivel` ja
+  inclui o movimento do fim de semana. Quem monta extrato diario deve conferir se o saldo
+  anterior mais os lancamentos da o saldo final antes de usar os dois.
+- Periodo sem movimento: 200, `transacoes` vazia, `totalPaginas` 0 e `ultimaPagina` **false**.
+  Pagina vazia encerra a leitura.
+- Saldo de um dia util ja fechado: o do dia pedido, entao o dia anterior a `desde` serve de
+  saldo anterior.
+- `GET /saldo` respondeu 500 em tres tentativas seguidas e 200 na quarta. As novas tentativas do
+  transporte cobriram.
+
 ## Duvidas
 
-1. **404 do extrato.** O OpenAPI descreve 404 como recurso nao encontrado, sem dizer se
-   um periodo sem movimento devolve 404 ou lista vazia. O adapter nao transforma 404 em
-   pagina vazia (ao contrario do BB, cuja doc diz isso).
-2. **Saldo do dia anterior.** A doc diz que `dataSaldo` devolve o saldo daquele dia. O
-   adapter usa o dia anterior a `desde` como ANTERIOR. Nao ha campo de saldo anterior no
-   extrato.
-3. **Paginacao tradicional acima de 10000.** A doc manda usar scroll. O adapter para na
+1. **Paginacao tradicional acima de 10000.** A doc manda usar scroll. O adapter para na
    pagina em que `ultimaPagina` e true e nao abre scroll.
+2. **Linha do dia.** Falta ver se algum campo do id muda entre o dia do lancamento e o seguinte.

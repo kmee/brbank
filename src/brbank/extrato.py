@@ -13,7 +13,8 @@ seguinte e entrar duplicada na importacao.
 """
 
 from abc import ABC
-from datetime import date
+from collections.abc import Iterable, Mapping
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Flag, auto
 from typing import Annotated, Any, ClassVar
@@ -21,11 +22,26 @@ from typing import Annotated, Any, ClassVar
 from pydantic import BeforeValidator, Field, field_validator
 
 from brbank._compat import StrEnum
+from brbank.dda import hash_corpo
 from brbank.erros import NaoSuportado
 from brbank.modelos import Valor, _mascarar_bruta, _Modelo
 from brbank.pagamento import ContaBancaria
 
 _CENTAVO = Decimal("0.01")
+
+
+def id_estavel(
+    linha: Mapping[str, Any], campos: Iterable[str], campo_valor: str, valor: Decimal
+) -> str:
+    """Id do lancamento: hash dos campos que o banco nao muda depois.
+
+    O valor entra ja lido, com dois decimais, e nao como o banco escreveu: o Inter
+    manda "10.0" e "10.00" na mesma resposta, e o texto cru faria a mesma linha
+    mudar de id se so a escrita mudasse.
+    """
+    estaveis = {campo: linha.get(campo) for campo in campos}
+    estaveis[campo_valor] = str(valor.quantize(_CENTAVO, rounding=ROUND_HALF_UP))
+    return hash_corpo(estaveis)
 
 
 class CapacidadeExtrato(Flag):
@@ -93,6 +109,25 @@ class AdapterExtrato(ABC):
 
     capacidades_extrato: ClassVar[CapacidadeExtrato] = CapacidadeExtrato.NENHUMA
     banco: ClassVar[str]
+    # Dias por consulta. None: um mes do calendario por vez, que serve a todos (o
+    # Sicoob consulta um mes, o BB limita a 31 dias).
+    dias_por_consulta: ClassVar[int | None] = None
+
+    @classmethod
+    def dividir_periodo(cls, desde: date, ate: date) -> tuple[tuple[date, date], ...]:
+        """O periodo em partes que o banco aceita numa consulta, em ordem."""
+        partes = []
+        inicio = desde
+        while inicio <= ate:
+            if cls.dias_por_consulta:
+                fim = inicio + timedelta(days=cls.dias_por_consulta - 1)
+            else:
+                proximo_mes = inicio.replace(day=1) + timedelta(days=32)
+                fim = proximo_mes.replace(day=1) - timedelta(days=1)
+            fim = min(fim, ate)
+            partes.append((inicio, fim))
+            inicio = fim + timedelta(days=1)
+        return tuple(partes)
 
     def suporta_extrato(self, capacidade: CapacidadeExtrato) -> bool:
         return capacidade in self.capacidades_extrato

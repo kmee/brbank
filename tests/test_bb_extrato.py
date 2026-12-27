@@ -169,6 +169,17 @@ async def test_id_do_lancamento_nao_muda_quando_o_banco_gera_o_id_da_transacao()
     assert (a.id_transacao, b.id_transacao) == (None, "E1")
 
 
+async def test_id_nao_muda_com_a_escrita_do_valor():
+    ids = set()
+    for escrito in (10.5, "10.50"):
+        falso = Falso({1: {"listaLancamento": [linha(valorLancamento=escrito)]}})
+        pagina = await adapter(falso).listar_lancamentos(
+            CONTA, date(2026, 10, 9), date(2026, 10, 9)
+        )
+        ids.add(pagina.lancamentos[0].id_lancamento)
+    assert len(ids) == 1
+
+
 async def test_sem_lancamentos_e_pagina_vazia():
     pagina = await adapter(Falso({})).listar_lancamentos(
         CONTA, date(2026, 10, 9), date(2026, 10, 9)

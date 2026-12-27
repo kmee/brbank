@@ -3,8 +3,8 @@
 Sem modulo Odoo de origem. Contrato lido no OpenAPI oficial do portal
 developers.inter.co (`redocusaurus/swagger-banking-yaml.yaml`, lido em
 05/12/2026): `GET /banking/v2/extrato/completo` e `GET /banking/v2/saldo`,
-escopo `extrato.read`. Nada rodou contra o banco: `validado_sandbox = False`
-(o sandbox exige integracao cadastrada e certificado).
+escopo `extrato.read`. Lido na producao em 27/12/2026, com uma conta de pouco
+movimento. O sandbox nao foi usado: `validado_sandbox = False`.
 
 Pontos do contrato:
 
@@ -20,6 +20,9 @@ Pontos do contrato:
   saldo do dia anterior a `desde` (ANTERIOR) e o de `ate` (FINAL), os dois pelo
   campo `disponivel`. Bloqueios e limite nao entram: nao sao a posicao da conta.
   `dataReferencia` (dia nao util) substitui a data pedida quando o banco a manda.
+  Em dia nao util o valor ja traz o movimento do fim de semana, com a data do
+  ultimo dia util: o saldo so fecha com os lancamentos se o periodo comecar logo
+  depois de um dia util.
 """
 
 import asyncio
@@ -33,7 +36,6 @@ from urllib.parse import urlencode
 import httpx
 
 from brbank.auth import OAuth2ClientCredentials
-from brbank.dda import hash_corpo
 from brbank.erros import Validacao
 from brbank.extrato import (
     AdapterExtrato,
@@ -43,6 +45,7 @@ from brbank.extrato import (
     SaldoExtrato,
     Sinal,
     TipoSaldo,
+    id_estavel,
 )
 from brbank.pagamento import ContaBancaria
 from brbank.transporte import LimitadorTaxa, PoliticaRetry, Transporte, contexto_tls
@@ -78,8 +81,8 @@ class InterExtratoConfig:
     ambiente: str = "producao"
     certificado_pem: bytes | None = field(default=None, repr=False)
     chave_pem: bytes | None = field(default=None, repr=False)
-    # A Banking limita extrato e saldo a 10 chamadas por minuto (10/60).
-    requisicoes_por_segundo: float | None = None
+    # A Banking limita extrato e saldo a 10 chamadas por minuto.
+    requisicoes_por_segundo: float | None = 10 / 60
 
     def __post_init__(self) -> None:
         if self.ambiente not in ("producao", "sandbox"):
@@ -137,6 +140,7 @@ def _numero_conta(conta: ContaBancaria) -> str | None:
 
 class InterExtratoAdapter(AdapterExtrato):
     banco: ClassVar[str] = "inter"
+    dias_por_consulta: ClassVar[int | None] = PERIODO_MAXIMO_DIAS
     capacidades_extrato: ClassVar[CapacidadeExtrato] = (
         CapacidadeExtrato.LANCAMENTOS | CapacidadeExtrato.SALDO
     )
@@ -272,7 +276,9 @@ class InterExtratoAdapter(AdapterExtrato):
             if isinstance(linha, dict):
                 lancamentos.append(self._lancamento(linha))
         proxima = None
-        if dados.get("ultimaPagina") is False:
+        # Sem movimento, o Inter responde zero paginas com `ultimaPagina` false:
+        # pagina vazia encerra, senao a leitura nao termina.
+        if lancamentos and dados.get("ultimaPagina") is False:
             proxima = str(pagina + 1)
         return PaginaExtrato(
             lancamentos=tuple(lancamentos),
@@ -304,7 +310,7 @@ class InterExtratoAdapter(AdapterExtrato):
         extra = descricao if titulo and descricao and descricao != titulo else None
         return LancamentoExtrato(
             banco=self.banco,
-            id_lancamento=hash_corpo({k: linha.get(k) for k in _CAMPOS_ESTAVEIS}),
+            id_lancamento=id_estavel(linha, _CAMPOS_ESTAVEIS, "valor", valor),
             id_transacao=_texto(linha.get("idTransacao")),
             data=data,
             valor=valor,
