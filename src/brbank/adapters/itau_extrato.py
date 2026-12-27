@@ -43,7 +43,6 @@ from urllib.parse import urlencode
 import httpx
 
 from brbank.auth import OAuth2ClientCredentials
-from brbank.dda import hash_corpo
 from brbank.erros import Validacao
 from brbank.extrato import (
     AdapterExtrato,
@@ -53,6 +52,7 @@ from brbank.extrato import (
     SaldoExtrato,
     Sinal,
     TipoSaldo,
+    id_estavel,
 )
 from brbank.pagamento import ContaBancaria
 from brbank.transporte import LimitadorTaxa, PoliticaRetry, Transporte, contexto_tls
@@ -318,7 +318,7 @@ class ItauExtratoAdapter(AdapterExtrato):
             conta_contra = f"{conta_contra}{digito}"
         return LancamentoExtrato(
             banco=self.banco,
-            id_lancamento=hash_corpo({k: evento.get(k) for k in _CAMPOS_ESTAVEIS}),
+            id_lancamento=id_estavel(evento, _CAMPOS_ESTAVEIS, "amount", valor),
             id_transacao=_texto(evento.get("id")),
             data=data,
             valor=valor,

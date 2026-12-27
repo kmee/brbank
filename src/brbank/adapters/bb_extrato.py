@@ -31,7 +31,6 @@ from urllib.parse import urlencode
 import httpx
 
 from brbank.auth import OAuth2ClientCredentials, OAuth2ClientCredentialsBasic
-from brbank.dda import hash_corpo
 from brbank.erros import Validacao
 from brbank.extrato import (
     AdapterExtrato,
@@ -41,6 +40,7 @@ from brbank.extrato import (
     SaldoExtrato,
     Sinal,
     TipoSaldo,
+    id_estavel,
 )
 from brbank.pagamento import ContaBancaria
 from brbank.tempo import hoje_brasil
@@ -264,13 +264,12 @@ class BancoDoBrasilExtratoAdapter(AdapterExtrato):
         data = _data_de_bb(linha.get("dataLancamento"))
         if data is None or not valor:
             raise Validacao("lancamento do BB sem data ou valor", resposta_bruta=linha)
-        estaveis = {k: linha.get(k) for k in _CAMPOS_ESTAVEIS}
         descricao = _texto(linha.get("textoDescricaoHistorico")) or _texto(
             linha.get("textoDescricaoSubHistorico")
         )
         return LancamentoExtrato(
             banco=self.banco,
-            id_lancamento=hash_corpo(estaveis),
+            id_lancamento=id_estavel(linha, _CAMPOS_ESTAVEIS, "valorLancamento", valor),
             id_transacao=_texto(linha.get("textoIdentificadorUnicoTransacao")),
             data=data,
             valor=valor,

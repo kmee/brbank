@@ -131,6 +131,27 @@ async def test_id_nao_muda_quando_o_banco_preenche_transaction_id():
     assert (a.id_transacao, b.id_transacao) == (None, "tx-1")
 
 
+def test_divide_o_periodo_por_mes():
+    dividir = SicoobExtratoAdapter.dividir_periodo
+    assert dividir(date(2026, 11, 20), date(2027, 1, 5)) == (
+        (date(2026, 11, 20), date(2026, 11, 30)),
+        (date(2026, 12, 1), date(2026, 12, 31)),
+        (date(2027, 1, 1), date(2027, 1, 5)),
+    )
+    assert dividir(date(2026, 1, 2), date(2026, 1, 1)) == ()
+
+
+async def test_id_nao_muda_com_a_escrita_do_valor():
+    ids = set()
+    for escrito in ("10.5", "10.50"):
+        falso = Falso(extrato(transacoes=[transacao(valor=escrito)]))
+        pagina = await adapter(falso).listar_lancamentos(
+            CONTA, date(2026, 10, 9), date(2026, 10, 9)
+        )
+        ids.add(pagina.lancamentos[0].id_lancamento)
+    assert len(ids) == 1
+
+
 async def test_token_fixo_de_sandbox_nao_pede_oauth():
     falso = Falso(extrato(transacoes=[]))
     pagina = await adapter(falso, token_sandbox="tok-fixo").listar_lancamentos(

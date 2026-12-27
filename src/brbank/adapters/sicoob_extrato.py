@@ -42,7 +42,6 @@ import httpx
 
 from brbank.adapters.sicoob import URL_TOKEN, _TokenFixo
 from brbank.auth import Autenticador, OAuth2ClientCredentialsSemSegredo
-from brbank.dda import hash_corpo
 from brbank.erros import Validacao
 from brbank.extrato import (
     AdapterExtrato,
@@ -52,6 +51,7 @@ from brbank.extrato import (
     SaldoExtrato,
     Sinal,
     TipoSaldo,
+    id_estavel,
 )
 from brbank.pagamento import ContaBancaria
 from brbank.tempo import hoje_brasil
@@ -289,7 +289,7 @@ class SicoobExtratoAdapter(AdapterExtrato):
             raise Validacao("lancamento do Sicoob sem data", resposta_bruta=linha)
         return LancamentoExtrato(
             banco=self.banco,
-            id_lancamento=hash_corpo({k: linha.get(k) for k in _CAMPOS_ESTAVEIS}),
+            id_lancamento=id_estavel(linha, _CAMPOS_ESTAVEIS, "valor", valor),
             id_transacao=_texto(linha.get("transactionId")),
             data=data,
             valor=valor,

@@ -6,6 +6,25 @@ uma versão `0.0.x` pode mudar comportamento, e a mudança vem descrita aqui.
 
 ## [Não lançado]
 
+### Adicionado
+- `AdapterExtrato.dividir_periodo`: o período em partes que o banco aceita numa consulta (90 dias
+  no Inter, um mês do calendário nos outros).
+
+### Alterado
+- Extrato do Inter: `requisicoes_por_segundo` já vem no limite do banco, 10 consultas por minuto.
+  Uma leitura (lançamentos e os dois saldos) leva uns 12 segundos.
+
+### Corrigido
+- Extrato do Inter: a leitura de um período sem movimento não terminava. O banco responde zero
+  páginas com `ultimaPagina` falso, e o cursor pedia a página seguinte para sempre.
+- Extrato de BB, Inter, Itaú e Sicoob: `id_lancamento` usa o valor lido, com dois decimais. Antes
+  usava o texto do banco, e o Inter escreve `10.0` e `10.00` na mesma resposta: se a escrita
+  mudasse, a mesma linha entraria duas vezes na importação. **Os ids mudam** em relação às
+  versões anteriores.
+
+### Conferido no banco real
+- Extrato e saldo do Inter.
+
 ## [0.0.27] - 2026-12-26
 
 ### Adicionado

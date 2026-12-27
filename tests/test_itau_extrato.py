@@ -197,6 +197,17 @@ async def test_id_nao_muda_quando_o_id_do_evento_muda():
     assert b.id_transacao == "novo"
 
 
+async def test_id_nao_muda_com_a_escrita_do_valor():
+    ids = set()
+    for amount in ({"value": 10}, {"value": 10.0, "currency": "BRL"}):
+        falso = Falso({1: {"data": [{"events": [evento(amount=amount)]}]}})
+        pagina = await adapter(falso).listar_lancamentos(
+            CONTA, date(2024, 4, 24), date(2024, 4, 24)
+        )
+        ids.add(pagina.lancamentos[0].id_lancamento)
+    assert len(ids) == 1
+
+
 async def test_poupanca_pede_savings_account():
     falso = Falso({1: {"data": [{"events": [], "balances": []}]}})
     await adapter(falso).listar_lancamentos(

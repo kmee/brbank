@@ -76,7 +76,7 @@ def adapter(falso, **extra):
         client_id="id",
         client_secret="segredo-xyz",
         ambiente="sandbox",
-        **extra,
+        **{"requisicoes_por_segundo": None, **extra},
     )
     client = httpx.AsyncClient(transport=httpx.MockTransport(falso.tratar))
     return InterExtratoAdapter(config, client=client)
@@ -196,6 +196,58 @@ async def test_id_nao_muda_quando_o_banco_preenche_o_id_da_transacao():
     (b,) = (await adapter(depois).listar_lancamentos(*periodo)).lancamentos
     assert a.id_lancamento == b.id_lancamento
     assert (a.id_transacao, b.id_transacao) == (None, "E1")
+
+
+async def test_periodo_sem_movimento_termina_na_primeira_pagina():
+    # Resposta do banco real em 27/12/2026.
+    vazio = {
+        "totalPaginas": 0,
+        "totalElementos": 0,
+        "ultimaPagina": False,
+        "primeiraPagina": False,
+        "tamanhoPagina": 0,
+        "numeroDeElementos": 0,
+        "transacoes": [],
+    }
+    falso = Falso(
+        {0: vazio},
+        saldos={"2026-10-08": {"disponivel": 1}, "2026-10-09": {"disponivel": 1}},
+    )
+    pagina = await adapter(falso).listar_lancamentos(
+        CONTA, date(2026, 10, 9), date(2026, 10, 9)
+    )
+    assert pagina.lancamentos == ()
+    assert pagina.cursor_proximo is None
+    assert [s.valor for s in pagina.saldos] == [Decimal("1.00"), Decimal("1.00")]
+
+
+def test_ritmo_padrao_e_o_limite_do_banco():
+    config = InterExtratoConfig(conta="c1", client_id="id", client_secret="s")
+    assert config.requisicoes_por_segundo * 60 == pytest.approx(10)
+
+
+def test_divide_o_periodo_em_90_dias():
+    partes = InterExtratoAdapter.dividir_periodo(date(2026, 1, 1), date(2026, 6, 30))
+    assert partes == (
+        (date(2026, 1, 1), date(2026, 3, 31)),
+        (date(2026, 4, 1), date(2026, 6, 29)),
+        (date(2026, 6, 30), date(2026, 6, 30)),
+    )
+
+
+async def test_id_nao_muda_com_a_escrita_do_valor():
+    # O banco real escreve "10.0" e "10.00" na mesma resposta.
+    ids = set()
+    for escrito in ("5.0", "5.00", "5", 5):
+        falso = Falso(
+            {0: {"ultimaPagina": True, "transacoes": [transacao(valor=escrito)]}},
+            saldos={"2026-10-08": {"disponivel": 1}, "2026-10-09": {"disponivel": 1}},
+        )
+        pagina = await adapter(falso).listar_lancamentos(
+            CONTA, date(2026, 10, 9), date(2026, 10, 9)
+        )
+        ids.add(pagina.lancamentos[0].id_lancamento)
+    assert len(ids) == 1
 
 
 async def test_conta_corrente_vai_no_header_quando_bate_com_a_pedida():
