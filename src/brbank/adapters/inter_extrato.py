@@ -18,11 +18,12 @@ Pontos do contrato:
   `id_lancamento` e hash dos campos estaveis, como no BB.
 - Saldo e outra rota (`GET /saldo`). Na primeira pagina o adapter consulta o
   saldo do dia anterior a `desde` (ANTERIOR) e o de `ate` (FINAL), os dois pelo
-  campo `disponivel`. Bloqueios e limite nao entram: nao sao a posicao da conta.
+  campo `disponivel`.
   `dataReferencia` (dia nao util) substitui a data pedida quando o banco a manda.
   Em dia nao util o valor ja traz o movimento do fim de semana, com a data do
   ultimo dia util: o saldo so fecha com os lancamentos se o periodo comecar logo
   depois de um dia util.
+- Bloqueios e limite so vem no saldo sem `dataSaldo`: `consultar_posicao`.
 """
 
 import asyncio
@@ -42,6 +43,7 @@ from brbank.extrato import (
     CapacidadeExtrato,
     LancamentoExtrato,
     PaginaExtrato,
+    PosicaoConta,
     SaldoExtrato,
     Sinal,
     TipoSaldo,
@@ -58,6 +60,7 @@ ESCOPO_OAUTH = "extrato.read"
 TAMANHO_PAGINA = 100
 PERIODO_MAXIMO_DIAS = 90
 _CENTAVO = Decimal("0.01")
+_BLOQUEIOS = ("bloqueadoCheque", "bloqueadoJudicialmente", "bloqueadoAdministrativo")
 # Campos que o Inter nao muda depois de lancar: base do id do lancamento.
 _CAMPOS_ESTAVEIS = (
     "dataTransacao",
@@ -142,7 +145,9 @@ class InterExtratoAdapter(AdapterExtrato):
     banco: ClassVar[str] = "inter"
     dias_por_consulta: ClassVar[int | None] = PERIODO_MAXIMO_DIAS
     capacidades_extrato: ClassVar[CapacidadeExtrato] = (
-        CapacidadeExtrato.LANCAMENTOS | CapacidadeExtrato.SALDO
+        CapacidadeExtrato.LANCAMENTOS
+        | CapacidadeExtrato.SALDO
+        | CapacidadeExtrato.POSICAO
     )
     validado_sandbox: ClassVar[bool] = False
 
@@ -266,6 +271,23 @@ class InterExtratoAdapter(AdapterExtrato):
         data = _data_texto(dados.get("dataReferencia")) or dia
         return SaldoExtrato(
             data=data, tipo=tipo, valor=_decimal(dados.get("disponivel"))
+        )
+
+    async def consultar_posicao(self, conta: ContaBancaria) -> PosicaoConta:
+        dados = await self._json("saldo", "saldo", self._cabecalhos(conta))
+        if "disponivel" not in dados:
+            raise Validacao("saldo do Inter sem disponivel", resposta_bruta=dados)
+        valores = {
+            campo: _decimal(dados[campo])
+            for campo in (*_BLOQUEIOS, "limite")
+            if dados.get(campo) not in (None, "")
+        }
+        bloqueios = [valores[campo] for campo in _BLOQUEIOS if campo in valores]
+        return PosicaoConta(
+            disponivel=_decimal(dados["disponivel"]),
+            bloqueado=sum(bloqueios, Decimal(0)) if bloqueios else None,
+            bloqueado_judicial=valores.get("bloqueadoJudicialmente"),
+            limite=valores.get("limite"),
         )
 
     def _pagina(

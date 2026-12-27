@@ -48,6 +48,8 @@ class CapacidadeExtrato(Flag):
     NENHUMA = 0
     LANCAMENTOS = auto()
     SALDO = auto()
+    # Saldo de agora, com o que esta bloqueado e o limite.
+    POSICAO = auto()
 
 
 class Sinal(StrEnum):
@@ -104,6 +106,17 @@ class PaginaExtrato(_Modelo):
     cursor_proximo: str | None = None
 
 
+class PosicaoConta(_Modelo):
+    """Saldo da conta neste momento. O que o banco nao informa fica None."""
+
+    # Com sinal: negativo quando a conta esta devedora.
+    disponivel: Valor
+    # Total bloqueado, com o judicial dentro.
+    bloqueado: Valor | None = None
+    bloqueado_judicial: Valor | None = None
+    limite: Valor | None = None
+
+
 class AdapterExtrato(ABC):
     """Extrato no banco. A implementacao padrao levanta `NaoSuportado`."""
 
@@ -147,3 +160,8 @@ class AdapterExtrato(ABC):
         """Uma pagina do periodo. `cursor_proximo` None indica a ultima."""
         self.exigir_extrato(CapacidadeExtrato.LANCAMENTOS)
         raise NaoSuportado("listar_lancamentos nao implementado")
+
+    async def consultar_posicao(self, conta: ContaBancaria) -> PosicaoConta:
+        """Saldo de agora. Nao serve de saldo do extrato: nao tem data de corte."""
+        self.exigir_extrato(CapacidadeExtrato.POSICAO)
+        raise NaoSuportado("consultar_posicao nao implementado")

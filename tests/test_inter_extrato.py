@@ -9,6 +9,7 @@ from brbank import (
     AdapterNaoEncontrado,
     CapacidadeExtrato,
     ContaBancaria,
+    NaoSuportado,
     Sinal,
     TipoSaldo,
     Validacao,
@@ -94,7 +95,9 @@ def test_exige_certificado_e_nao_vaza_segredo():
     assert issubclass(InterExtratoAdapter, AdapterExtrato)
     assert (
         InterExtratoAdapter.capacidades_extrato
-        == CapacidadeExtrato.LANCAMENTOS | CapacidadeExtrato.SALDO
+        == CapacidadeExtrato.LANCAMENTOS
+        | CapacidadeExtrato.SALDO
+        | CapacidadeExtrato.POSICAO
     )
     with pytest.raises(Validacao, match="mTLS"):
         InterExtratoAdapter(config)
@@ -287,4 +290,46 @@ async def test_lancamento_sem_sinal_e_recusado():
     with pytest.raises(Validacao, match="sinal"):
         await adapter(falso).listar_lancamentos(
             CONTA, date(2026, 10, 9), date(2026, 10, 9)
+        )
+
+
+async def test_posicao_soma_os_bloqueios_e_separa_o_judicial():
+    falso = Falso(
+        {},
+        saldos={
+            None: {
+                "disponivel": 2850.55,
+                "bloqueadoCheque": 240.25,
+                "bloqueadoJudicialmente": 510.35,
+                "bloqueadoAdministrativo": 0,
+                "limite": 1000,
+            }
+        },
+    )
+    posicao = await adapter(falso).consultar_posicao(CONTA)
+    assert posicao.disponivel == Decimal("2850.55")
+    assert posicao.bloqueado == Decimal("750.60")
+    assert posicao.bloqueado_judicial == Decimal("510.35")
+    assert posicao.limite == Decimal("1000.00")
+
+
+async def test_posicao_sem_bloqueio_informado_fica_vazia():
+    falso = Falso({}, saldos={None: {"disponivel": "-10.0"}})
+    posicao = await adapter(falso).consultar_posicao(CONTA)
+    assert posicao.disponivel == Decimal("-10.00")
+    assert posicao.bloqueado is None
+    assert posicao.bloqueado_judicial is None
+    assert posicao.limite is None
+
+
+async def test_posicao_sem_disponivel_e_recusada():
+    falso = Falso({}, saldos={None: {"limite": 1}})
+    with pytest.raises(Validacao, match="disponivel"):
+        await adapter(falso).consultar_posicao(CONTA)
+
+
+async def test_banco_sem_posicao_recusa():
+    with pytest.raises(NaoSuportado, match="POSICAO"):
+        await AdapterExtrato.consultar_posicao(
+            obter_classe_extrato("bb").__new__(BancoDoBrasilExtratoAdapter), CONTA
         )
