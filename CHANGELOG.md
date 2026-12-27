@@ -6,6 +6,15 @@ uma versão `0.0.x` pode mudar comportamento, e a mudança vem descrita aqui.
 
 ## [Não lançado]
 
+### Adicionado
+- `LancamentoExtrato`: `identificador` (endToEnd do Pix ou código de barras), `momento` (data e
+  hora) e `contrapartida_nome`. Com eles o ERP liga o lançamento ao pagamento e monta o recibo.
+  Hoje só no Inter; nos outros bancos ficam vazios.
+
+### Corrigido
+- Extrato do Inter: `contrapartida_banco` traz o nome do banco da outra parte. Antes trazia o
+  código de afiliado, que não é o banco.
+
 ## [0.0.28] - 2026-12-27
 
 ### Adicionado

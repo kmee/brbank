@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import httpx
@@ -121,6 +121,56 @@ def test_registro_de_adapters_de_extrato():
         obter_classe_extrato("nenhum")
 
 
+async def test_dados_do_pagamento_para_o_recibo():
+    pix = {
+        "tipoOperacao": "D",
+        "dataInclusao": "2026-10-09 17:34:05.663",
+        "detalhes": {
+            "nomeRecebedor": "Fornecedor Ficticio",
+            "cpfCnpjRecebedor": "95127446000198",
+            "nomeEmpresaRecebedor": "Banco Ficticio S.A.",
+            "nomePagador": "Pagadora Ficticia",
+            "nomeEmpresaPagador": "Banco Inter",
+            "endToEndId": "E00416968202206201436ghzKRVgnb7A",
+        },
+    }
+    boleto = {
+        "tipoOperacao": "D",
+        "tipoTransacao": "PAGAMENTO",
+        "detalhes": {
+            "empresaEmissora": "Banco Ficticio S.A.",
+            "nomeDestinatario": "Fornecedor Ficticio",
+            "codBarras": "10491916300000013453395782000100040000022263",
+        },
+    }
+    transacoes = [
+        transacao(**pix),
+        transacao(**{**pix, "tipoOperacao": "C"}),
+        transacao(**boleto),
+    ]
+    saldo = {"disponivel": 0}
+    ad = adapter(
+        Falso(
+            {0: {"ultimaPagina": True, "transacoes": transacoes}},
+            saldos={"2026-09-30": saldo, "2026-10-09": saldo},
+        )
+    )
+    enviado, recebido, pago = (await ad.listar_lancamentos(*PERIODO)).lancamentos
+
+    assert enviado.contrapartida_nome == "Fornecedor Ficticio"
+    assert enviado.contrapartida_banco == "Banco Ficticio S.A."
+    assert enviado.identificador == "E00416968202206201436ghzKRVgnb7A"
+    assert enviado.momento == datetime(2026, 10, 9, 17, 34, 5)
+    assert "Fornecedor" not in repr(enviado)
+    assert recebido.contrapartida_nome == "Pagadora Ficticia"
+    assert recebido.contrapartida_banco == "Banco Inter"
+    assert pago.contrapartida_nome == "Fornecedor Ficticio"
+    assert pago.contrapartida_banco == "Banco Ficticio S.A."
+    assert pago.identificador == "10491916300000013453395782000100040000022263"
+    # So a data, sem hora: nao inventa meia-noite.
+    assert pago.momento is None
+
+
 async def test_separa_saldo_de_lancamento_e_pagina():
     falso = Falso(
         {
@@ -137,7 +187,7 @@ async def test_separa_saldo_de_lancamento_e_pagina():
                         numeroDocumento="124",
                         detalhes={
                             "cpfCnpjRecebedor": "04993960654",
-                            "codigoAfiliado": "077",
+                            "nomeEmpresaRecebedor": "Banco Ficticio S.A.",
                         },
                     ),
                 ],
@@ -172,8 +222,10 @@ async def test_separa_saldo_de_lancamento_e_pagina():
     assert credito.complemento == "fulano"
     assert credito.contrapartida_documento == "95127446000198"
     assert debito.valor_assinado == Decimal("-20.00")
-    assert debito.contrapartida_banco == "077"
+    assert debito.contrapartida_banco == "Banco Ficticio S.A."
     assert credito.id_lancamento != debito.id_lancamento
+    # Fixo desde a 0.0.28: se mudar, o ERP importa de novo o que ja tem.
+    assert credito.id_lancamento == "757adf9fb96f9b6c952f8b27a31a860b"
     assert primeira.cursor_proximo == "1"
 
     pedidos_antes = len(falso.pedidos)
