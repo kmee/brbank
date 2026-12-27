@@ -6,24 +6,28 @@ uma versão `0.0.x` pode mudar comportamento, e a mudança vem descrita aqui.
 
 ## [Não lançado]
 
+## [0.0.28] - 2026-12-27
+
 ### Adicionado
+- `AdapterExtrato.consultar_posicao`: o saldo de agora, com o total bloqueado, o bloqueio judicial e
+  o limite. Hoje só no Inter; os outros bancos levantam `NaoSuportado`.
 - `AdapterExtrato.dividir_periodo`: o período em partes que o banco aceita numa consulta (90 dias
-  no Inter, um mês do calendário nos outros).
+  no Inter, um mês do calendário nos outros) (#52).
 
 ### Alterado
 - Extrato do Inter: `requisicoes_por_segundo` já vem no limite do banco, 10 consultas por minuto.
-  Uma leitura (lançamentos e os dois saldos) leva uns 12 segundos.
+  Uma leitura (lançamentos e os dois saldos) leva uns 12 segundos (#52).
 
 ### Corrigido
 - Extrato do Inter: a leitura de um período sem movimento não terminava. O banco responde zero
-  páginas com `ultimaPagina` falso, e o cursor pedia a página seguinte para sempre.
+  páginas com `ultimaPagina` falso, e o cursor pedia a página seguinte para sempre (#52).
 - Extrato de BB, Inter, Itaú e Sicoob: `id_lancamento` usa o valor lido, com dois decimais. Antes
   usava o texto do banco, e o Inter escreve `10.0` e `10.00` na mesma resposta: se a escrita
   mudasse, a mesma linha entraria duas vezes na importação. **Os ids mudam** em relação às
-  versões anteriores.
+  versões anteriores (#52).
 
 ### Conferido no banco real
-- Extrato e saldo do Inter.
+- Extrato, saldo e posição da conta do Inter.
 
 ## [0.0.27] - 2026-12-26
 
@@ -215,7 +219,8 @@ Primeira versão no PyPI.
 - Boleto de Inter, PinBank, Sicoob, Banco do Brasil e Sicredi.
 - Pix genérico do BACEN, com um perfil por banco.
 
-[Não lançado]: https://github.com/kmee/brbank/compare/v0.0.27...HEAD
+[Não lançado]: https://github.com/kmee/brbank/compare/v0.0.28...HEAD
+[0.0.28]: https://github.com/kmee/brbank/compare/v0.0.27...v0.0.28
 [0.0.27]: https://github.com/kmee/brbank/compare/v0.0.26...v0.0.27
 [0.0.26]: https://github.com/kmee/brbank/compare/v0.0.25...v0.0.26
 [0.0.25]: https://github.com/kmee/brbank/compare/v0.0.24...v0.0.25
