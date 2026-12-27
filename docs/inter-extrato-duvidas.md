@@ -25,9 +25,13 @@ Escopo `extrato.read`. mTLS no token e na chamada. `x-conta-corrente` so se
 Periodo maximo de 90 dias, como o OpenAPI. Paginacao por scroll (acima de 10000
 lancamentos) nao e usada.
 
-Bloqueios (`bloqueadoCheque`, `bloqueadoJudicialmente`, `bloqueadoAdministrativo`) e
-`limite` nao viram `SaldoExtrato`: o modelo so tem anterior e final, e o saldo liquido
-e `disponivel`. `dataReferencia` (dia nao util, exemplo `01/01/2024`) substitui a data
+`GET /banking/v2/saldo` sem `dataSaldo` e a posicao de agora, em `consultar_posicao`: `disponivel`,
+bloqueios (`bloqueadoCheque`, `bloqueadoJudicialmente`, `bloqueadoAdministrativo`) e `limite`. Com
+`dataSaldo` o banco so devolve `disponivel`, entao esses campos nao entram no saldo do extrato. A
+API nao tem saldo de investimento: a aplicacao e o resgate aparecem no extrato com `tipoTransacao`
+`INVESTIMENTO`.
+
+No saldo do extrato, `dataReferencia` (dia nao util, exemplo `01/01/2024`) substitui a data
 pedida.
 
 ## Conferido na producao (27/12/2026)
@@ -47,6 +51,10 @@ pedida.
   saldo anterior.
 - `GET /saldo` respondeu 500 em tres tentativas seguidas e 200 na quarta. As novas tentativas do
   transporte cobriram.
+
+- O saldo sem `dataSaldo` trouxe os cinco valores, com zero onde nao ha bloqueio nem limite.
+- `detalhes` do Pix enviado pela API traz `codigoSolicitacao` e `endToEndId`; o recebido traz
+  `endToEndId` e, quando vem de cobranca, `txId`.
 
 ## Duvidas
 
