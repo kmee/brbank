@@ -6,6 +6,8 @@ uma versão `0.0.x` pode mudar comportamento, e a mudança vem descrita aqui.
 
 ## [Não lançado]
 
+## [0.0.29] - 2026-12-27
+
 ### Adicionado
 - `LancamentoExtrato`: `identificador` (endToEnd do Pix ou código de barras), `momento` (data e
   hora) e `contrapartida_nome`. Com eles o ERP liga o lançamento ao pagamento e monta o recibo.
@@ -228,7 +230,8 @@ Primeira versão no PyPI.
 - Boleto de Inter, PinBank, Sicoob, Banco do Brasil e Sicredi.
 - Pix genérico do BACEN, com um perfil por banco.
 
-[Não lançado]: https://github.com/kmee/brbank/compare/v0.0.28...HEAD
+[Não lançado]: https://github.com/kmee/brbank/compare/v0.0.29...HEAD
+[0.0.29]: https://github.com/kmee/brbank/compare/v0.0.28...v0.0.29
 [0.0.28]: https://github.com/kmee/brbank/compare/v0.0.27...v0.0.28
 [0.0.27]: https://github.com/kmee/brbank/compare/v0.0.26...v0.0.27
 [0.0.26]: https://github.com/kmee/brbank/compare/v0.0.25...v0.0.26
