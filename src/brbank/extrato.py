@@ -14,7 +14,7 @@ seguinte e entrar duplicada na importacao.
 
 from abc import ABC
 from collections.abc import Iterable, Mapping
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Flag, auto
 from typing import Annotated, Any, ClassVar
@@ -75,6 +75,11 @@ class LancamentoExtrato(_Modelo):
     historico: str | None = None
     documento: str | None = None
     complemento: str | None = Field(default=None, repr=False)
+    # O que liga o lancamento ao pagamento: endToEnd do Pix ou codigo de barras.
+    identificador: str | None = Field(default=None, repr=False)
+    # Data e hora do movimento, quando o banco informa a hora.
+    momento: datetime | None = None
+    contrapartida_nome: str | None = Field(default=None, repr=False)
     contrapartida_documento: str | None = Field(default=None, repr=False)
     contrapartida_banco: str | None = None
     contrapartida_agencia: str | None = Field(default=None, repr=False)

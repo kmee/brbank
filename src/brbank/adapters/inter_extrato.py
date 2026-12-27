@@ -29,7 +29,7 @@ Pontos do contrato:
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, ClassVar
 from urllib.parse import urlencode
@@ -131,6 +131,15 @@ def _data_texto(valor: Any) -> date | None:
             dia, mes, ano = texto[:10].split("/")
             return date(int(ano), int(mes), int(dia))
         return date.fromisoformat(texto[:10])
+    except ValueError:
+        return None
+
+
+def _momento(valor: Any) -> datetime | None:
+    """Data e hora, ate o segundo; None quando o banco manda so a data."""
+    texto = str(valor or "").strip()[:19]
+    try:
+        return datetime.fromisoformat(texto) if len(texto) == 19 else None
     except ValueError:
         return None
 
@@ -330,6 +339,7 @@ class InterExtratoAdapter(AdapterExtrato):
             titulo or descricao or _texto(linha.get("tipoTransacao")) or "lancamento"
         )
         extra = descricao if titulo and descricao and descricao != titulo else None
+        lado = "Pagador" if sinal_bruto == "C" else "Recebedor"
         return LancamentoExtrato(
             banco=self.banco,
             id_lancamento=id_estavel(linha, _CAMPOS_ESTAVEIS, "valor", valor),
@@ -341,8 +351,14 @@ class InterExtratoAdapter(AdapterExtrato):
             historico=_texto(linha.get("tipoTransacao")),
             documento=_texto(linha.get("numeroDocumento")),
             complemento=extra,
+            identificador=_texto(detalhes.get("endToEndId"))
+            or _texto(detalhes.get("codBarras")),
+            momento=_momento(linha.get("dataInclusao")),
+            contrapartida_nome=_texto(detalhes.get(f"nome{lado}"))
+            or _texto(detalhes.get("nomeDestinatario")),
             contrapartida_documento=_contraparte_documento(detalhes, sinal_bruto),
-            contrapartida_banco=_texto(detalhes.get("codigoAfiliado")),
+            contrapartida_banco=_texto(detalhes.get(f"nomeEmpresa{lado}"))
+            or _texto(detalhes.get("empresaEmissora")),
             contrapartida_agencia=_contraparte_campo(detalhes, sinal_bruto, "agencia"),
             contrapartida_conta=_contraparte_campo(detalhes, sinal_bruto, "conta"),
             resposta_bruta=linha,
