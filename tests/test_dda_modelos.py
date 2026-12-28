@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from brbank import (
     AdapterDda,
+    AdapterNaoEncontrado,
     CapacidadeDda,
     DebitoDda,
     EventoDda,
@@ -15,8 +16,11 @@ from brbank import (
     ResumoDda,
     StatusDda,
     TipoEventoDda,
+    listar_adapters_dda,
     normalizar_linha_digitavel,
+    obter_classe_dda,
 )
+from brbank.adapters.btg import BtgAdapter
 from brbank.dda import codigo_barras_da_linha, hash_corpo
 from brbank.simulador.dados import montar_linha_digitavel
 
@@ -186,3 +190,16 @@ def test_capacidades_combinam():
     )
     assert not CapacidadeDda.NENHUMA
     assert CapacidadeDda.WEBHOOK in todas
+
+
+def test_padroes_do_contrato_mantem_o_btg():
+    assert BtgAdapter.so_abertos is False
+    assert BtgAdapter.periodo_dda(object(), date(2026, 12, 28)) is None
+    assert PaginaDebitos().ignorados == 0
+    assert PaginaDebitos().instavel is False
+
+
+def test_btg_nao_esta_na_lista_de_dda():
+    assert "btg" not in listar_adapters_dda()
+    with pytest.raises(AdapterNaoEncontrado, match="adapter de DDA 'btg'"):
+        obter_classe_dda("btg")

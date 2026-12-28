@@ -229,6 +229,10 @@ implementa: `ativar_dda`, `desativar_dda`, `listar_debitos(cnpj, desde, cursor)`
 Cada boleto vira um `DebitoDda` (identidade: CNPJ do pagador mais linha digitavel normalizada).
 Rotas, suposicoes e duvidas: `docs/btg-dda-duvidas.md`.
 
+O DDA em classe propria fica no entry point `brbank.adapters_dda` (`listar_adapters_dda`,
+`obter_classe_dda`). Hoje so o Sicredi (`sicredi`, `sicredi_dda`, API Multipag): so consulta, so boletos
+em aberto (`so_abertos`), em blocos de 30 dias (`docs/sicredi-dda-duvidas.md`).
+
 Para quem renova token em varios processos (Odoo com varios workers), `BtgConfig` aceita um
 `armazem` (`brbank.auth.ArmazemToken`: `ler`, `gravar` e uma `trava` entre processos) e
 `ler_refresh_token` (le o refresh token vigente dentro da trava, porque o BTG pode rotacionar). O
