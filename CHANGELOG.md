@@ -6,6 +6,15 @@ uma versão `0.0.x` pode mudar comportamento, e a mudança vem descrita aqui.
 
 ## [Não lançado]
 
+### Adicionado
+- DDA do Sicredi (`SicrediDdaAdapter`, API Multipag): lista os boletos em aberto contra o CNPJ, de 60
+  dias vencidos a 180 dias à frente. Só servidor falso até agora (`docs/sicredi-dda-duvidas.md`).
+- Entry point `brbank.adapters_dda`, com `listar_adapters_dda`, `obter_classe_dda` e
+  `criar_adapter_dda`. O DDA do BTG continua no adapter de cobrança.
+- `AdapterDda.so_abertos` (o banco não lista pagos nem cancelados), `AdapterDda.periodo_dda`
+  (vencimentos que a consulta cobre), `PaginaDebitos.ignorados` (boletos ilegíveis) e
+  `PaginaDebitos.instavel` (a lista mudou entre as páginas).
+
 ## [0.0.29] - 2026-12-27
 
 ### Adicionado

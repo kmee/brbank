@@ -58,6 +58,9 @@ sicredi = "brbank.adapters.sicredi:SicrediAdapter"
 unicred = "brbank.adapters.unicred:UnicredAdapter"
 pix_bacen = "brbank.adapters.pix_bacen:PixBacenAdapter"
 
+[project.entry-points."brbank.adapters_dda"]
+sicredi = "brbank.adapters.sicredi_dda:SicrediDdaAdapter"
+
 [project.entry-points."brbank.adapters_extrato"]
 bb = "brbank.adapters.bb_extrato:BancoDoBrasilExtratoAdapter"
 inter = "brbank.adapters.inter_extrato:InterExtratoAdapter"
