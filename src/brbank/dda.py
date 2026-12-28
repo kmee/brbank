@@ -134,6 +134,10 @@ class DebitoDda(_Modelo):
 class PaginaDebitos(_Modelo):
     itens: tuple[DebitoDda, ...] = ()
     cursor_proximo: str | None = None
+    # Boletos que o banco mandou e o adapter nao conseguiu ler (nao estao em `itens`).
+    ignorados: int = Field(default=0, ge=0)
+    # A lista mudou desde a pagina anterior: pode ter pulado algum boleto.
+    instavel: bool = False
 
 
 class ResumoDda(_Modelo):
@@ -176,6 +180,9 @@ class AdapterDda(ABC):
 
     capacidades_dda: ClassVar[CapacidadeDda] = CapacidadeDda.NENHUMA
     banco: ClassVar[str]
+    # True: o banco so lista boletos em aberto. O que sai da lista foi pago ou
+    # cancelado, e nao da para saber qual dos dois.
+    so_abertos: ClassVar[bool] = False
 
     def suporta_dda(self, capacidade: CapacidadeDda) -> bool:
         return capacidade in self.capacidades_dda
@@ -184,6 +191,13 @@ class AdapterDda(ABC):
         if not self.suporta_dda(capacidade):
             nome = getattr(self, "banco", type(self).__name__)
             raise NaoSuportado(f"{nome} nao declara DDA {capacidade.name}")
+
+    def periodo_dda(self, desde: date | None = None) -> tuple[date, date] | None:
+        """Vencimentos (primeiro e ultimo) que `listar_debitos(desde=desde)` cobre.
+
+        None: o banco nao limita o periodo.
+        """
+        return None
 
     async def ativar_dda(self, cnpj: str) -> None:
         self.exigir_dda(CapacidadeDda.ATIVACAO)

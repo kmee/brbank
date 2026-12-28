@@ -4,12 +4,15 @@
 (`AdapterPagamento`), por banco; o Odoo descobre o suporte a Pix copia e cola por
 `obter_classe_pagamento(nome).capacidades_pagamento`, sem instanciar.
 `brbank.adapters_extrato`: extrato (`AdapterExtrato`), pelo mesmo motivo.
+`brbank.adapters_dda`: DDA (`AdapterDda`) numa classe so dele. O banco cujo DDA mora no
+adapter de cobranca (BTG) nao aparece aqui.
 """
 
 from importlib.metadata import entry_points
 from typing import Any
 
 from brbank.adapter import BankAdapter
+from brbank.dda import AdapterDda
 from brbank.erros import AdapterNaoEncontrado
 from brbank.extrato import AdapterExtrato
 from brbank.pagamento import AdapterPagamento
@@ -17,6 +20,7 @@ from brbank.pagamento import AdapterPagamento
 GRUPO = "brbank.adapters"
 GRUPO_PAGAMENTO = "brbank.adapters_pagamento"
 GRUPO_EXTRATO = "brbank.adapters_extrato"
+GRUPO_DDA = "brbank.adapters_dda"
 _manuais: dict[str, type[BankAdapter]] = {}
 
 
@@ -79,3 +83,20 @@ def obter_classe_extrato(nome: str) -> type[AdapterExtrato]:
 
 def criar_adapter_extrato(nome: str, *args: Any, **kwargs: Any) -> AdapterExtrato:
     return obter_classe_extrato(nome)(*args, **kwargs)
+
+
+def listar_adapters_dda() -> list[str]:
+    return sorted({ep.name for ep in entry_points(group=GRUPO_DDA)})
+
+
+def obter_classe_dda(nome: str) -> type[AdapterDda]:
+    for ep in entry_points(group=GRUPO_DDA):
+        if ep.name == nome:
+            return ep.load()
+    raise AdapterNaoEncontrado(
+        f"adapter de DDA {nome!r} nao instalado (disponiveis: {listar_adapters_dda()})"
+    )
+
+
+def criar_adapter_dda(nome: str, *args: Any, **kwargs: Any) -> AdapterDda:
+    return obter_classe_dda(nome)(*args, **kwargs)
