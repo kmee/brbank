@@ -26,7 +26,7 @@ de piloto e pode mudar.
 | --- | --- |
 | So boletos em aberto | `so_abertos = True`: quem sai da lista foi pago ou cancelado, sem como saber |
 | Filtro por vencimento, ate 30 dias por consulta | le em blocos, de `dias_vencidos` (60) a `dias_a_frente` (180) |
-| Ate 100 itens por pagina, com o total da lista | pagina pelo total; total diferente entre paginas marca `instavel` |
+| Ate 100 itens por pagina, com o total da lista | cada pagina repete o ultimo item da anterior; se ele nao voltar, se o total mudar ou se faltar item prometido, marca `instavel` |
 | Sandbox pede `dataInicio` igual a data do dia | no sandbox o periodo comeca hoje, mesmo com `desde` |
 | `titulos` na referencia, `boletos` no guia | aceita os dois |
 | `numeroDocumento` com 19 digitos nos exemplos | acima de 15 caracteres nao vira `numero_documento` |
@@ -36,6 +36,9 @@ de piloto e pode mudar.
 
 Boleto sem linha digitavel valida, sem valor, sem beneficiario ou com codigo de barras que nao
 corresponde a linha e pulado e contado em `PaginaDebitos.ignorados`.
+
+O exemplo de resposta do sandbox no guia traz uma linha digitavel que nao confere os digitos: um boleto
+assim sera contado como ilegivel no primeiro teste.
 
 ## Duvidas para o sandbox e o Sicredi
 

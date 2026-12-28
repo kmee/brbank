@@ -177,8 +177,9 @@ async def test_pagina_de_100_em_100(falso, criar, com_total):
         for c in falso.consultas
         if c["dataInicio"] == HOJE.isoformat()
     ]
-    assert do_bloco == [("1", "100"), ("101", "200"), ("201", "300")]
-    assert len({b.linha_digitavel for b in boletos(paginas)}) == 250
+    assert do_bloco == [("1", "100"), ("100", "199"), ("199", "298")]
+    linhas = [b.linha_digitavel for b in boletos(paginas)]
+    assert len(linhas) == len(set(linhas)) == 250
     assert not any(p.instavel for p in paginas)
 
 
@@ -273,28 +274,87 @@ async def test_pede_so_o_escopo_de_dda(falso, criar):
 
 async def test_retoma_no_meio(falso, criar):
     falso.titulos = [titulo(n, date(2026, 12, 30)) for n in range(150)]
-    pagina = await criar().listar_debitos(PAGADOR, cursor="2026-12-30/101/150")
+    primeira = await criar().listar_debitos(PAGADOR, date(2026, 12, 30))
+    assert primeira.cursor_proximo.startswith("2026-12-30/100/150/")
+    falso.consultas.clear()
+    pagina = await criar().listar_debitos(PAGADOR, cursor=primeira.cursor_proximo)
     assert falso.consultas == [
         {
             "cnpjCpfPagador": PAGADOR,
             "dataInicio": "2026-12-30",
             "dataFim": "2027-01-29",
-            "itemInicial": "101",
-            "itemFinal": "200",
+            "itemInicial": "100",
+            "itemFinal": "199",
         }
     ]
     assert len(pagina.itens) == 50
     assert pagina.instavel is False
-    assert pagina.cursor_proximo == "2027-01-30/1/0"
+    assert pagina.cursor_proximo == "2027-01-30/1/0/"
 
 
 @pytest.mark.parametrize(
-    "cursor", ["lixo", "2026-12-30/101", "2026-13-30/1/0", "2026-12-30/0/0", "a/b/c"]
+    "cursor",
+    ["lixo", "2026-12-30/100/150", "2026-13-30/1/0/", "2026-12-30/0/0/", "a/b/c/d"],
 )
 async def test_cursor_invalido(falso, criar, cursor):
     with pytest.raises(Validacao, match="cursor"):
         await criar().listar_debitos(PAGADOR, cursor=cursor)
     assert falso.consultas == []
+
+
+@pytest.mark.parametrize("com_total", [True, False])
+async def test_boleto_pulado_marca_instavel_mesmo_com_o_total_igual(
+    falso, criar, com_total
+):
+    falso.com_total = com_total
+    falso.titulos = [titulo(n, AMANHA) for n in range(150)]
+
+    def pagar_um_e_registrar_outro():
+        falso.ao_responder = None
+        falso.titulos.pop(0)
+        falso.titulos.append(titulo(999, AMANHA))
+
+    falso.ao_responder = pagar_um_e_registrar_outro
+    paginas = await ler_tudo(criar(), HOJE)
+    assert [p.instavel for p in paginas[:3]] == [False, True, False]
+
+
+@pytest.mark.parametrize("visiveis", [0, 100])
+async def test_pagina_que_nao_traz_o_que_o_total_promete(falso, criar, visiveis):
+    falso.titulos = [titulo(n, AMANHA) for n in range(150)]
+    falso.visiveis = visiveis
+    paginas = await ler_tudo(criar(), HOJE)
+    assert any(p.instavel for p in paginas)
+    assert len(boletos(paginas)) == visiveis
+
+
+@pytest.mark.parametrize("outra", [None, "boletos"])
+async def test_lista_nula(falso, criar, outra):
+    falso.titulos = [titulo(1, AMANHA)] if outra else []
+    falso.chave_lista = outra or "titulos"
+    falso.extra = {"titulos": None}
+    pagina = await criar().listar_debitos(PAGADOR, HOJE)
+    assert len(pagina.itens) == len(falso.titulos)
+
+
+async def test_motivo_do_banco_aparece_no_erro(falso, criar):
+    falso.falhar(400, f"Massa de dados invalida para {PAGADOR}")
+    with pytest.raises(Validacao, match="Massa de dados invalida") as erro:
+        await criar().listar_debitos(PAGADOR)
+    assert PAGADOR not in str(erro.value)
+
+
+async def test_403_diz_qual_escopo_falta(falso, criar):
+    falso.falhar(403, "Privilegios insuficientes")
+    with pytest.raises(Validacao) as erro:
+        await criar().listar_debitos(PAGADOR)
+    assert "Privilegios insuficientes" in str(erro.value)
+    assert "multipag.dda.consultar" in str(erro.value)
+
+
+def test_certificado_ilegivel():
+    with pytest.raises(Validacao, match="certificado ou chave"):
+        SicrediDdaAdapter(config(certificado_pem=b"lixo", chave_pem=b"lixo"))
 
 
 @pytest.mark.parametrize(

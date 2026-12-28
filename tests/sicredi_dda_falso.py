@@ -51,6 +51,9 @@ class SicrediDdaFalso:
         self.titulos = list(titulos or [])
         self.chave_lista = "titulos"
         self.com_total = True
+        # Quantos titulos o banco entrega de fato, mesmo prometendo mais no total.
+        self.visiveis: int | None = None
+        self.extra: dict = {}
         self.consultas: list[dict[str, str]] = []
         self.cabecalhos: list[dict[str, str]] = []
         self.caminhos: list[str] = []
@@ -107,14 +110,17 @@ class SicrediDdaFalso:
         ]
         itens = [
             {"numeroItem": n, **t}
-            for n, t in enumerate(achados[primeiro - 1 : ultimo], primeiro)
+            for n, t in enumerate(
+                achados[: self.visiveis][primeiro - 1 : ultimo], primeiro
+            )
         ]
         corpo = {
             "idLista": "261228000000001",
             "itemInicial": primeiro,
             "itemFinal": primeiro + len(itens) - 1,
             "dataHoraLista": "2026-12-28T10:00:00.1",
-            self.chave_lista: itens,
+            **self.extra,
+            self.chave_lista: self.extra.get(self.chave_lista, itens),
         }
         if self.com_total:
             corpo["quantidadeTotalItensLista"] = len(achados)
